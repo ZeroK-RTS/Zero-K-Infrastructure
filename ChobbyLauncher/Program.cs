@@ -47,7 +47,11 @@ namespace ChobbyLauncher
             string chobbyTag, engineOverride;
             ulong connectLobbyID;
 
-            ParseCommandLine(args, out connectLobbyID, out chobbyTag, out engineOverride);
+            if (!ParseCommandLine(args, out connectLobbyID, out chobbyTag, out engineOverride))
+            {
+                Environment.Exit(0);
+                return;
+            }
 
             var startupPath = Path.GetDirectoryName(Path.GetFullPath(Application.ExecutablePath));
 
@@ -109,7 +113,7 @@ namespace ChobbyLauncher
             Environment.Exit(0);
         }
 
-        private static void ParseCommandLine(string[] args, out ulong connectLobbyID, out string chobbyTag, out string engineOverride)
+        private static bool ParseCommandLine(string[] args, out ulong connectLobbyID, out string chobbyTag, out string engineOverride)
         {
             connectLobbyID = 0;
             chobbyTag = null;
@@ -124,7 +128,7 @@ namespace ChobbyLauncher
                         ulong.TryParse(args[i + 1], out connectLobbyID);
                         args = args.Where((x, j) => (j != i) && (j != i + 1)).ToArray();
 
-                        if (args.Length < 1) return;
+                        if (args.Length < 1) return true;
                         break;
                     }
                 }
@@ -135,10 +139,12 @@ namespace ChobbyLauncher
                         "Zero-K.exe [rapid_tag] [engine_override] \n\nUse zkmenu:stable or chobby:test\nTo run local dev version use Zero-K.exe dev");
                     MessageBox.Show(
                         "Zero-K.exe [rapid_tag] [engine_override] \n\nUse zkmenu:stable or chobby:test\nTo run local dev version use Zero-K.exe dev");
+                    return false;
                 }
                 chobbyTag = args[0];
                 if (args.Length > 1) engineOverride = args[1];
             }
+            return true;
         }
 
         private static void RunWrapper(Chobbyla chobbyla, ulong connectLobbyID, TextWriter logWriter, StringBuilder logSb)
