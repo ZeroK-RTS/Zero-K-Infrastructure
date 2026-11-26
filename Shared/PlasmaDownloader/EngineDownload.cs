@@ -60,7 +60,18 @@ namespace PlasmaDownloader
                         var wc = new WebClient() { Proxy = null };
                         var assemblyName = Assembly.GetEntryAssembly()?.GetName();
                         if (assemblyName != null) wc.Headers.Add("user-agent", string.Format("{0} {1}", assemblyName.Name, assemblyName.Version));
-                        var downloadTempName = Path.GetTempFileName() + extension;
+                        string tempFileName;
+                        try
+                        {
+                            tempFileName = Path.GetTempFileName();
+                        }
+                        catch (Exception ex)
+                        {
+                            Trace.TraceWarning("Cannot create a temporary file for {0}: {1}", Name, ex);
+                            Finish(false);
+                            return;
+                        }
+                        var downloadTempName = tempFileName + extension;
                         wc.DownloadProgressChanged += (s, e) =>
                         {
                             Length = (int)(e.TotalBytesToReceive);
@@ -84,10 +95,10 @@ namespace PlasmaDownloader
                                 var timer = new Timer((o) => { IndividualProgress += (100 - IndividualProgress)/10; }, null, 1000, 1000);
                                 
                                 var targetDir = springPaths.GetEngineFolderByVersion(Name);
-                                if (!Directory.Exists(targetDir)) Directory.CreateDirectory(targetDir);
 
                                 try
                                 {
+                                    if (!Directory.Exists(targetDir)) Directory.CreateDirectory(targetDir);
                                     ExtractZipArchive(downloadTempName, targetDir);
                                     FixPermissions(targetDir);
                                     MarkAsDone(targetDir);
@@ -111,6 +122,7 @@ namespace PlasmaDownloader
                                 }
                             }
                             try { File.Delete(downloadTempName);} catch { }
+                            try { File.Delete(tempFileName);} catch { }
                         };
                         Trace.TraceInformation("Downloading {0}", downloadUrl);
                         wc.DownloadFileAsync(new Uri(downloadUrl), downloadTempName, this);
