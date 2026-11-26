@@ -183,6 +183,7 @@ namespace ChobbyLauncher
 
 
         private int gameHostUdpPort;
+        private int hostAttempt;
 
 
         /// <summary>
@@ -192,6 +193,7 @@ namespace ChobbyLauncher
         {
             // clear old listeners
             DisposeExistingProxies();
+            var attempt = hostAttempt;
 
             gameHostUdpPort = SteamP2PPortProxy.GetFreeUdpPort();
 
@@ -207,20 +209,25 @@ namespace ChobbyLauncher
 
             // wait for response
             var startWait = DateTime.UtcNow;
-            Task.Factory.StartNew(() =>
+            Task.Run(async () =>
             {
                 // wait 30s for all clients to respond
                 while (p2pProxies.Any(x => x.Value == null))
                 {
+                    if (attempt != hostAttempt) return;
                     if (DateTime.UtcNow.Subtract(startWait).TotalSeconds > 30)
-                        Listener.SendCommand(new SteamHostGameFailed()
+                    {
+                        await Listener.SendCommand(new SteamHostGameFailed()
                         {
                             CausedBySteamID = p2pProxies.Where(x => x.Value == null).Select(x => x.Key).FirstOrDefault().ToString(),
                             Reason = "Client didn't send his confirmation"
                         });
+                        return;
+                    }
 
-                    Task.Delay(100);
+                    await Task.Delay(100);
                 }
+                if (attempt != hostAttempt) return;
 
                 // send command to start spring to all clients
                 foreach (var cli in p2pProxies)
@@ -240,7 +247,7 @@ namespace ChobbyLauncher
                 }
                 
                 // send command to start spring to self
-                Listener.SendCommand(new SteamHostGameSuccess() { HostPort = gameHostUdpPort });
+                await Listener.SendCommand(new SteamHostGameSuccess() { HostPort = gameHostUdpPort });
             });
         }
 
@@ -360,6 +367,7 @@ namespace ChobbyLauncher
 
         private void DisposeExistingProxies()
         {
+            Interlocked.Increment(ref hostAttempt);
             foreach (var cli in p2pProxies) cli.Value?.Dispose();
             p2pProxies.Clear();
         }
