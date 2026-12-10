@@ -341,46 +341,50 @@ namespace ZkLobbyServer
 
             try
             {
-                //for (int i = 0; i <= 1; i++) {
-                for (var i = 1; i <= 1; i++)
+                var result = VpnChecker.Check(ip, db);
+                if (result.Error != null)
                 {
-                    var whois = new Whois();
-                    var data = whois.QueryByIp(ip, i == 1);
+                    Trace.TraceError("VPN check whois error for user {0} IP {1}: {2}", acc.Name, ip, result.Error);
+                    ReportVpnCheckError($"VPN check could not query whois for {acc.Name} IP:{ip}, login was allowed. Error: {result.Error}");
+                }
 
-                    if (!data.ContainsKey("netname")) data["netname"] = "UNKNOWN NETNAME";
-                    if (!data.ContainsKey("org-name")) data["org-name"] = "UNKNOWN ORG";
-                    if (!data.ContainsKey("abuse-mailbox")) data["abuse-mailbox"] = "no mailbox";
-                    if (!data.ContainsKey("notify")) data["notify"] = "no notify address";
-                    if (!data.ContainsKey("role")) data["role"] = "UNKNOWN ROLE";
-                    if (!data.ContainsKey("descr")) data["descr"] = "no description";
-                    if (!data.ContainsKey("remarks")) data["remarks"] = "no remarks";
-
-                    var blockedCompanies = db.BlockedCompanies.Select(x => x.CompanyName.ToLower()).ToList();
-                    var blockedHosts = db.BlockedHosts.Select(x => x.HostName).ToList();
-
-                    //Trace.TraceInformation($"VPN check for USER {acc.Name}\nnetname: {data["netname"]}\norgname: {data["org-name"]}\ndescr: {data["descr"]}\nabuse-mailbox: {data["abuse-mailbox"]}", false);
-
-                    if (blockedHosts.Any(x => data["abuse-mailbox"].Contains(x)) || blockedHosts.Any(x => data["notify"].Contains(x))) return true;
-
-                    foreach (var company in blockedCompanies)
-                        if (data["netname"].ToLower().Contains(company) || data["org-name"].ToLower().Contains(company) ||
-                            data["descr"].ToLower().Contains(company) || data["role"].ToLower().Contains(company) ||
-                            data["remarks"].ToLower().Contains(company)) return true;
-
-                    // this can throw a SocketException, so make sure we block login already if we ought to
-                    try
-                    {
-                        var hostname = Dns.GetHostEntry(ip)?.HostName;
-                        if (blockedHosts.Any(hostname.Contains)) return true;
-                    }
-                    catch (SocketException) { }
+                if (result.IsBlocked)
+                {
+                    Talk($"VPN check for {acc.Name} IP:{ip}: {result.Matches.First()}");
+                    return true;
                 }
             }
             catch (Exception ex)
             {
                 Trace.TraceError("VPN check error for user {0}: {1}", acc.Name, ex);
+                ReportVpnCheckError($"VPN check failed for {acc.Name} IP:{ip}, login was allowed. Error: {ex.Message}");
             }
             return false;
+        }
+
+        private static readonly TimeSpan VpnErrorReportInterval = TimeSpan.FromMinutes(30);
+        private DateTime lastVpnErrorReport = DateTime.MinValue;
+        private int vpnErrorsNotReported;
+        private readonly object vpnErrorReportLock = new object();
+
+        /// <summary>
+        /// Posts a VPN check error to the moderator channel at most once per VpnErrorReportInterval.
+        /// If RIPE is down, every login would fail the check, so the other errors are only counted.
+        /// </summary>
+        private void ReportVpnCheckError(string text)
+        {
+            lock (vpnErrorReportLock)
+            {
+                if (DateTime.UtcNow - lastVpnErrorReport < VpnErrorReportInterval)
+                {
+                    vpnErrorsNotReported++;
+                    return;
+                }
+                if (vpnErrorsNotReported > 0) text += $" ({vpnErrorsNotReported} more VPN check errors since the last report)";
+                vpnErrorsNotReported = 0;
+                lastVpnErrorReport = DateTime.UtcNow;
+            }
+            Talk(text);
         }
 
 

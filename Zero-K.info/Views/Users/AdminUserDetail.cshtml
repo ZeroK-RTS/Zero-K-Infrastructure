@@ -32,6 +32,7 @@
                         <td>@x.LoginCount</td>
                         <td>@x.FirstLogin</td>
                         <td>@x.LastLogin</td>
+                        <td><a target="_blank" href="@Url.Action("VpnCheck", "Lobby", new { ip = x.IP })">VPN check (whois used at login)</a> </td>
                         <td><a target="_blank" href="http://whatismyipaddress.com/ip/@x.IP">Lookup IP for VPN or such</a> </td>
                     </tr>
                 }
