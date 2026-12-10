@@ -1,0 +1,7 @@
+{
+	"@metadata": {
+		"authors": [ "Banakin", "Histidine" ]
+	},
+	"zksteamauth-desc": "PluggableAuth plugin: log in with Steam, mapped to the Zero-K account linked to that Steam ID.",
+	"zksteamauth-no-account": "No Zero-K account is linked to this Steam account. Link Steam to your account on zero-k.info first."
+}
