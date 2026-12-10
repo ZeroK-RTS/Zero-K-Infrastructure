@@ -52,7 +52,8 @@ namespace ZkData
             }
         }
 
-        public void SetAppBuildLive(ulong buildid, string branch = "public")
+        /// <returns>raw response of Steam web API</returns>
+        public string SetAppBuildLive(ulong buildid, string branch = "public")
         {
             var wc = new WebClient();
             var nvc = new NameValueCollection();
@@ -63,6 +64,7 @@ namespace ZkData
             nvc["steamid"] = lichoSteamId;
 
             var response = Encoding.UTF8.GetString(wc.UploadValues($"https://partner.steam-api.com/ISteamApps/SetAppBuildLive/v2/", nvc));
+            return response;
         }
 
 
