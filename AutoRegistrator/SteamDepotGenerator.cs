@@ -27,19 +27,71 @@ namespace AutoRegistrator
 
         private object locker = new object();
 
+        // steamcmd waits forever when it asks for input (for example a Steam Guard code), so the build is killed after this time
+        private static readonly TimeSpan SteamCmdTimeout = TimeSpan.FromHours(2);
+
+        /// <summary>
+        /// Starts RunAll on a background thread and returns at once. Callers do not wait for the Steam build.
+        /// If a build is already running, this build waits for it and runs after it.
+        /// </summary>
+        public void RunAllInBackground()
+        {
+            Task.Run(() =>
+            {
+                try
+                {
+                    RunAll();
+                }
+                catch (Exception ex)
+                {
+                    Trace.TraceError("SteamDepot build failed: {0}", ex);
+                }
+            });
+        }
+
         public void RunAll()
         {
             if (GlobalConst.Mode != ModeType.Local)
             {
                 lock (locker)
                 {
-                    Trace.TraceInformation("SteamDepot gnerating steam package");
-                    Generate();
-                    RunBuild();
-                    PublishBuild();
+                    SetStatus($"Running since {DateTime.UtcNow:u}", false);
+                    try
+                    {
+                        Trace.TraceInformation("SteamDepot gnerating steam package");
+                        Generate();
+                        var exitCode = RunBuild();
+                        PublishBuild();
+                        if (exitCode == 0) SetStatus($"Succeeded at {DateTime.UtcNow:u}", false);
+                        else SetStatus($"Finished at {DateTime.UtcNow:u}, but steamcmd returned exit code {exitCode}. The Steam build may not be uploaded, check steamcmd output in trace logs", true);
+                    }
+                    catch (Exception ex)
+                    {
+                        SetStatus($"FAILED at {DateTime.UtcNow:u}: {GetMessages(ex)}", true);
+                        throw;
+                    }
                 }
             }
             else Trace.TraceWarning("SteamDepot generating steam package SKIPPED in debug mode");
+        }
+
+        /// <summary>
+        /// Result of the last Steam build, for display on the engines page
+        /// </summary>
+        public string LastBuildStatus { get; private set; } = "No Steam build since server start";
+        public bool LastBuildFailed { get; private set; }
+
+        private void SetStatus(string text, bool failed)
+        {
+            LastBuildStatus = text;
+            LastBuildFailed = failed;
+        }
+
+        private static string GetMessages(Exception ex)
+        {
+            var messages = new List<string>();
+            for (var e = ex; e != null; e = e.InnerException) messages.Add(e.Message);
+            return string.Join(" --> ", messages);
         }
 
         public class DummyProgress : IChobbylaProgress
@@ -78,7 +130,8 @@ namespace AutoRegistrator
 
             downloader.PackageDownloader.DoMasterRefresh();
 
-            var chobbyName = downloader.PackageDownloader.GetByTag(GlobalConst.DefaultChobbyTag).InternalName;
+            var chobbyName = downloader.PackageDownloader.GetByTag(GlobalConst.DefaultChobbyTag)?.InternalName;
+            if (chobbyName == null) throw new ApplicationException($"SteamDepot cannot find {GlobalConst.DefaultChobbyTag} in rapid repositories, rapid server might be unreachable");
 
             downloader.RapidHandling = RapidHandling.SdzNameTagForceDownload;
 
@@ -247,14 +300,57 @@ namespace AutoRegistrator
             return resources;
         }
 
-        private void RunBuild()
+        /// <returns>steamcmd exit code</returns>
+        private int RunBuild()
         {
             Trace.TraceInformation("Starting SteamDepot build");
-            var pi = new ProcessStartInfo(Path.Combine(targetFolder, "..", "builder", "steamcmd.exe"), string.Format(@"+login zkbuild {0} +run_app_build_http ..\scripts\{1}.vdf +quit", new Secrets().GetSteamBuildPassword(), GlobalConst.Mode == ModeType.Live ? "app_zk_stable" : "app_zk_test"));
+            int exitCode;
+            var password = new Secrets().GetSteamBuildPassword();
+            var pi = new ProcessStartInfo(Path.Combine(targetFolder, "..", "builder", "steamcmd.exe"), string.Format(@"+login zkbuild {0} +run_app_build_http ..\scripts\{1}.vdf +quit", password, GlobalConst.Mode == ModeType.Live ? "app_zk_stable" : "app_zk_test"));
             pi.UseShellExecute = false;
             pi.WindowStyle = ProcessWindowStyle.Hidden;
-            var runp = Process.Start(pi);
-            runp.WaitForExit();
+            pi.CreateNoWindow = true;
+            // stdin is redirected and closed, so a prompt (password, Steam Guard code) reads end of input instead of waiting for a person
+            pi.RedirectStandardInput = true;
+            pi.RedirectStandardOutput = true;
+            pi.RedirectStandardError = true;
+
+            var output = new List<string>();
+            DataReceivedEventHandler collect = (s, e) =>
+            {
+                if (e.Data == null) return;
+                lock (output) output.Add(string.IsNullOrEmpty(password) ? e.Data : e.Data.Replace(password, "***"));
+            };
+
+            using (var runp = new Process { StartInfo = pi })
+            {
+                runp.OutputDataReceived += collect;
+                runp.ErrorDataReceived += collect;
+                runp.Start();
+                runp.StandardInput.Close();
+                runp.BeginOutputReadLine();
+                runp.BeginErrorReadLine();
+
+                if (!runp.WaitForExit((int)SteamCmdTimeout.TotalMilliseconds))
+                {
+                    try
+                    {
+                        runp.Kill();
+                    }
+                    catch (Exception ex)
+                    {
+                        Trace.TraceWarning("SteamDepot could not kill steamcmd: {0}", ex.Message);
+                    }
+                    Trace.TraceError("SteamDepot steamcmd output:\n{0}", GetOutputTail(output));
+                    throw new ApplicationException($"steamcmd did not finish in {SteamCmdTimeout} and was killed. It may wait for a Steam Guard code or a new password of the zkbuild account. steamcmd output is in trace logs");
+                }
+
+                // WaitForExit() without timeout is not called: it also waits for the end of redirected output,
+                // and a child process of steamcmd that keeps the output pipe open would block it. The last output lines can be missing.
+                exitCode = runp.ExitCode;
+                if (exitCode != 0) Trace.TraceError("SteamDepot steamcmd exit code {0}. Output:\n{1}", exitCode, GetOutputTail(output));
+                else Trace.TraceInformation("SteamDepot steamcmd output:\n{0}", GetOutputTail(output));
+            }
             Trace.TraceInformation("SteamDepot build completed!");
 
             // cleanup output folder to save disk space
@@ -263,6 +359,12 @@ namespace AutoRegistrator
             {
                 if (!file.EndsWith(".log")) File.Delete(file);
             }
+            return exitCode;
+        }
+
+        private static string GetOutputTail(List<string> output)
+        {
+            lock (output) return string.Join("\n", output.Skip(Math.Max(0, output.Count - 100)));
         }
 
         private void PublishBuild()
@@ -271,12 +373,13 @@ namespace AutoRegistrator
             {
                 var steamWebApi = new SteamWebApi();
                 var build = steamWebApi.GetAppBuilds().First(x => x.Description.ToLower().Contains(GlobalConst.Mode == ModeType.Live ? "stable" : "test"));
-                steamWebApi.SetAppBuildLive(build.BuildID, GlobalConst.Mode == ModeType.Live ? "public" : "test");
-                Trace.TraceInformation("SteamDepot build {0} set live", build.BuildID);
+                var response = steamWebApi.SetAppBuildLive(build.BuildID, GlobalConst.Mode == ModeType.Live ? "public" : "test");
+                // the response is logged to see if Steam set the build live or waits for a confirmation
+                Trace.TraceInformation("SteamDepot build {0} ({1}) set live request sent, Steam response: {2}", build.BuildID, build.Description, response);
             }
             catch (Exception ex)
             {
-                throw new ApplicationException("SteamDepot error publishing steam branch: {0}", ex);
+                throw new ApplicationException("SteamDepot error publishing steam branch", ex);
             }
         }
     }

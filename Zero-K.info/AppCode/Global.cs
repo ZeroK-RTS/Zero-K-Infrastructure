@@ -161,8 +161,9 @@ namespace ZeroKWeb
             AutoRegistrator = new AutoRegistrator(MapPath("~"));
             AutoRegistrator.NewZkReleaseRegistered += (game, chobby) =>
             {
-                SteamDepotGenerator.RunAll();
                 Server.SetGame(game);
+                // runs outside the autoregistrator lock: a failed or slow Steam build must not stop registration of later releases
+                SteamDepotGenerator.RunAllInBackground();
             };
 
             AutoRegistrator.RunMainAndMapSyncAsync();

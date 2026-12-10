@@ -26,6 +26,8 @@ namespace ZeroKWeb.Controllers
             public string UploadName { get; set; }
             public List<string> UploadPlatforms { get; set; } = new List<string>();
             public string upload { get; set; }
+            public string SteamBuildStatus;
+            public bool SteamBuildFailed;
         }
 
         public class EngineItem
@@ -38,6 +40,7 @@ namespace ZeroKWeb.Controllers
         public ActionResult Index(EnginesModel model)
         {
             model = model ?? new EnginesModel();
+            model.Message = model.Message ?? TempData["Message"] as string;
 
             if (!string.IsNullOrEmpty(model.UploadName) && model.upload != null)
             {
@@ -64,7 +67,8 @@ namespace ZeroKWeb.Controllers
             if (model.SearchName != null) items = items.Where(x => x.Name.Contains(model.SearchName)).ToList();
 
             model.Data = items.OrderByDescending(x => x.Name).AsQueryable();
-
+            model.SteamBuildStatus = Global.SteamDepotGenerator.LastBuildStatus;
+            model.SteamBuildFailed = Global.SteamDepotGenerator.LastBuildFailed;
             return View("EnginesIndex", model);
         }
 
@@ -127,12 +131,21 @@ namespace ZeroKWeb.Controllers
         public ActionResult MakeDefault(string engine)
         {
             Trace.TraceInformation("Trying to change engine to {0}", engine);
-            if (new ContentService().GetEngineList(null).Contains(engine))
+            // players download the engine from zero-k.info/engine/<platform>/, so every platform must be there before the switch
+            var missingPlatforms = EnginePlatforms.Where(p => !System.IO.File.Exists(Path.Combine(Server.MapPath("~"), "engine", p, $"{engine}.zip"))).ToList();
+            if (string.IsNullOrEmpty(engine) || missingPlatforms.Count > 0)
             {
-                MiscVar.DefaultEngine = engine;
-                Global.SteamDepotGenerator.RunAll();
-                Global.Server.SetEngine(engine);
-            } else Trace.TraceWarning("Engine {0} not found in the list", engine);
+                var message = $"Engine {engine} was NOT set as default, it is missing for platforms: {string.Join(", ", missingPlatforms)}";
+                Trace.TraceWarning(message);
+                TempData["Message"] = message;
+                return RedirectToAction("Index");
+            }
+
+            MiscVar.DefaultEngine = engine;
+            Global.Server.SetEngine(engine);
+            // Steam build takes minutes and can fail on steamcmd login, so the engine change does not wait for it
+            Global.SteamDepotGenerator.RunAllInBackground();
+            TempData["Message"] = $"Engine {engine} is now default. Steam build started, see its status below.";
             return RedirectToAction("Index");
         }
     }
