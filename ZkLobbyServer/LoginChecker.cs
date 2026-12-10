@@ -357,7 +357,7 @@ namespace ZkLobbyServer
             catch (Exception ex)
             {
                 Trace.TraceError("VPN check error for user {0}: {1}", acc.Name, ex);
-                ReportVpnCheckError($"VPN check failed for {acc.Name} IP:{ip}, login was allowed. Error: {ex.Message}");
+                ReportVpnCheckError($"VPN check failed for {acc.Name} IP:{ip}, login was allowed. Error: {ex.GetBaseException().Message}");
             }
             return false;
         }

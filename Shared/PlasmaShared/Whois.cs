@@ -58,6 +58,20 @@ namespace ZkData
         }
 
         /// <summary>
+        /// Returns the first "%ERROR:" line of a whois answer, for example "%ERROR:201: access denied" when RIPE limits the queries.
+        /// Returns null if there is no error. "%ERROR:101: no entries found" is not an error: it is the normal answer for local and private IPs.
+        /// </summary>
+        public static string GetError(string data)
+        {
+            foreach (var rawLine in (data ?? "").Split('\n'))
+            {
+                var line = rawLine.Trim();
+                if (line.StartsWith("%ERROR:", StringComparison.OrdinalIgnoreCase) && !line.StartsWith("%ERROR:101:", StringComparison.OrdinalIgnoreCase)) return line;
+            }
+            return null;
+        }
+
+        /// <summary>
         /// Parses an RPSL whois answer. Objects are separated by empty lines. Lines that start with '%' are comments.
         /// A line that starts with a space, a tab or '+' continues the value of the previous key; it is stored as one more value of that key.
         /// </summary>

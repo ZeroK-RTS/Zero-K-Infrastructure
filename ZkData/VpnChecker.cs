@@ -64,10 +64,12 @@ namespace ZkData
             {
                 result.RawWhois = Whois.QueryRawByIp(ip, true);
                 result.WhoisObjects = Whois.Parse(result.RawWhois);
+                result.Error = Whois.GetError(result.RawWhois);
+                if (result.Error == null && string.IsNullOrWhiteSpace(result.RawWhois)) result.Error = "empty whois answer";
             }
             catch (Exception ex)
             {
-                result.Error = ex.Message;
+                result.Error = ex.GetBaseException().Message;
             }
 
             try

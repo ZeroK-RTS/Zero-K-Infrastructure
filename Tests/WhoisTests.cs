@@ -148,6 +148,15 @@ source:         RADB-GRS
         }
 
         [TestMethod]
+        public void DetectsWhoisErrors()
+        {
+            Assert.IsNull(Whois.GetError(M247Answer));
+            // normal answer for local and private IPs
+            Assert.IsNull(Whois.GetError("% This is the RIPE Database query service.\r\n\r\n%ERROR:101: no entries found\r\n% No entries found in source RIPE-GRS.\r\n"));
+            Assert.AreEqual("%ERROR:201: access denied for 1.2.3.4", Whois.GetError("% This is the RIPE Database query service.\n\n%ERROR:201: access denied for 1.2.3.4\n%\n% Sorry, access from your host has been permanently\n% denied because of a repeated excessive querying.\n"));
+        }
+
+        [TestMethod]
         [TestCategory("Network")]
         public void LiveRipeQuery()
         {
@@ -156,6 +165,10 @@ source:         RADB-GRS
             Assert.IsTrue(result.IsBlocked);
             Assert.IsTrue(result.Matches.All(x => x.Field == "origin" && x.Rule == "AS9009"));
             Assert.IsTrue(VpnChecker.CheckedValues(result.WhoisObjects, "netname").Any(x => x.StartsWith("M247")));
+
+            var local = VpnChecker.Check("127.0.0.1", new[] { "M247" }, new string[0]);
+            Assert.IsNull(local.Error, local.Error);
+            Assert.IsFalse(local.IsBlocked);
         }
     }
 }
