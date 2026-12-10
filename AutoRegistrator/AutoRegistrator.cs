@@ -143,10 +143,17 @@ namespace ZeroKWeb
                     UpdateRapidTagsInDb();
                     Trace.TraceInformation("Autoregistrator rapid tags updated");
 
-                    var newName = Downloader.PackageDownloader.GetByTag(GlobalConst.DefaultZkTag).InternalName;
-                    var newChobbyName = Downloader.PackageDownloader.GetByTag(GlobalConst.DefaultChobbyTag).InternalName;
+                    var newName = Downloader.PackageDownloader.GetByTag(GlobalConst.DefaultZkTag)?.InternalName;
+                    var newChobbyName = Downloader.PackageDownloader.GetByTag(GlobalConst.DefaultChobbyTag)?.InternalName;
+                    if (newName == null || newChobbyName == null) throw new ApplicationException($"Cannot find {GlobalConst.DefaultZkTag} or {GlobalConst.DefaultChobbyTag} in rapid repositories, rapid server might be unreachable");
                     if (MiscVar.LastRegisteredZkVersion != newName || MiscVar.LastRegisteredChobbyVersion != newChobbyName)
                     {
+                        // the rapid download above does not report failure; a release that is not registered here was not downloaded from rapid
+                        using (var db = new ZkDataContext())
+                        {
+                            if (!db.Resources.Any(x => x.InternalName == newName)) throw new ApplicationException($"New release {newName} is not registered, rapid download or scan failed. It will be retried on next rapid change");
+                        }
+
                         NewZkReleaseRegistered(newName, newChobbyName);
                         MiscVar.LastRegisteredZkVersion = newName;
                         MiscVar.LastRegisteredChobbyVersion = newChobbyName;
