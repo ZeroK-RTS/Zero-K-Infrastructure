@@ -111,28 +111,18 @@ namespace ZkData
             var hosts = (blockedHosts ?? Enumerable.Empty<string>()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
             var matches = new List<VpnMatch>();
 
-            foreach (var field in CompanyFields)
-            foreach (var value in CheckedValues(objects, field))
-            foreach (var company in companies)
-                if (value.IndexOf(company, StringComparison.OrdinalIgnoreCase) >= 0)
-                    matches.Add(new VpnMatch { RuleType = "company", Rule = company, Field = field, Value = value });
+            void AddMatches(string ruleType, List<string> rules, string field, IEnumerable<string> values, bool exact)
+            {
+                foreach (var value in values)
+                foreach (var rule in rules)
+                    if (exact ? value.Trim().Equals(rule.Trim(), StringComparison.OrdinalIgnoreCase) : value.IndexOf(rule, StringComparison.OrdinalIgnoreCase) >= 0)
+                        matches.Add(new VpnMatch { RuleType = ruleType, Rule = rule, Field = field, Value = value });
+            }
 
-            foreach (var field in CompanyExactFields)
-            foreach (var value in CheckedValues(objects, field))
-            foreach (var company in companies)
-                if (value.Trim().Equals(company.Trim(), StringComparison.OrdinalIgnoreCase))
-                    matches.Add(new VpnMatch { RuleType = "company", Rule = company, Field = field, Value = value });
-
-            foreach (var field in HostFields)
-            foreach (var value in CheckedValues(objects, field))
-            foreach (var host in hosts)
-                if (value.IndexOf(host, StringComparison.OrdinalIgnoreCase) >= 0)
-                    matches.Add(new VpnMatch { RuleType = "host", Rule = host, Field = field, Value = value });
-
-            if (!string.IsNullOrEmpty(reverseDns))
-                foreach (var host in hosts)
-                    if (reverseDns.IndexOf(host, StringComparison.OrdinalIgnoreCase) >= 0)
-                        matches.Add(new VpnMatch { RuleType = "host", Rule = host, Field = "reverse dns", Value = reverseDns });
+            foreach (var field in CompanyFields) AddMatches("company", companies, field, CheckedValues(objects, field), false);
+            foreach (var field in CompanyExactFields) AddMatches("company", companies, field, CheckedValues(objects, field), true);
+            foreach (var field in HostFields) AddMatches("host", hosts, field, CheckedValues(objects, field), false);
+            if (!string.IsNullOrEmpty(reverseDns)) AddMatches("host", hosts, "reverse dns", new[] { reverseDns }, false);
 
             return matches;
         }

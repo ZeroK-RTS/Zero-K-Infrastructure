@@ -14,9 +14,6 @@ namespace ZkData
     {
         public List<KeyValuePair<string, string>> Fields { get; } = new List<KeyValuePair<string, string>>();
 
-        /// <summary>The first key of an RPSL object is its type, for example "inetnum" or "route".</summary>
-        public string ObjectType => Fields.Count > 0 ? Fields[0].Key : null;
-
         public IEnumerable<string> Values(string key) => Fields.Where(x => string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase)).Select(x => x.Value);
     }
 
@@ -37,8 +34,6 @@ namespace ZkData
             var sources = "-s " + (useGRS ? sourcesGRS : sourcesNoGRS);
             return QueryWhois(sources + " -l " + ip);
         }
-
-        public static List<WhoisObject> QueryByIp(string ip, bool useGRS = false) => Parse(QueryRawByIp(ip, useGRS));
 
         public static string QueryWhois(string command)
         {
