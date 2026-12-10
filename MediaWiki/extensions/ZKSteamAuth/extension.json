@@ -1,0 +1,48 @@
+{
+	"name": "ZKSteamAuth",
+	"version": "2.0.0",
+	"author": [
+		"Banakin (original SteamAuth)",
+		"Histidine (Zero-K modifications)"
+	],
+	"url": "https://zero-k.info",
+	"descriptionmsg": "zksteamauth-desc",
+	"license-name": "MIT",
+	"type": "other",
+	"requires": {
+		"MediaWiki": ">= 1.43.0",
+		"extensions": {
+			"PluggableAuth": ">= 7.0"
+		}
+	},
+	"MessagesDirs": {
+		"ZKSteamAuth": [
+			"i18n"
+		]
+	},
+	"AutoloadClasses": {
+		"LightOpenID": "includes/openid.php"
+	},
+	"AutoloadNamespaces": {
+		"MediaWiki\\Extension\\ZKSteamAuth\\": "src/"
+	},
+	"attributes": {
+		"PluggableAuth": {
+			"ZKSteamAuth": {
+				"class": "MediaWiki\\Extension\\ZKSteamAuth\\ZKSteamAuth",
+				"services": [
+					"MainConfig",
+					"UserIdentityLookup",
+					"HttpRequestFactory"
+				]
+			}
+		}
+	},
+	"config": {
+		"SteamAuth_Key": {
+			"value": "",
+			"description": "Steam Web API key, used to fetch the player's display name."
+		}
+	},
+	"manifest_version": 2
+}
