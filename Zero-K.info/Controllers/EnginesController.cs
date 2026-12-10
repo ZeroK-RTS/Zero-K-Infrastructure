@@ -28,7 +28,6 @@ namespace ZeroKWeb.Controllers
             public string upload { get; set; }
             public string SteamBuildStatus;
             public bool SteamBuildFailed;
-            public bool SteamBuildQueued;
         }
 
         public class EngineItem
@@ -70,8 +69,6 @@ namespace ZeroKWeb.Controllers
             model.Data = items.OrderByDescending(x => x.Name).AsQueryable();
             model.SteamBuildStatus = Global.SteamDepotGenerator.LastBuildStatus;
             model.SteamBuildFailed = Global.SteamDepotGenerator.LastBuildFailed;
-            model.SteamBuildQueued = Global.SteamDepotGenerator.IsAnotherBuildQueued;
-
             return View("EnginesIndex", model);
         }
 

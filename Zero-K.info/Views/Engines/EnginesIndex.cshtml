@@ -31,10 +31,6 @@
     <div>
         <b>Steam build:</b>
         <span style="@(Model.SteamBuildFailed ? "color: red; font-weight: bold" : "")">@Model.SteamBuildStatus</span>
-        @if (Model.SteamBuildQueued)
-        {
-            <span>(another build is queued)</span>
-        }
         <br/>
         <small>The default engine and game change at once. Players download them from zero-k.info and springrts.com. The Steam build runs after that and only updates the Steam depot.</small>
     </div>

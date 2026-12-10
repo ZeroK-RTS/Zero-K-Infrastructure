@@ -30,51 +30,21 @@ namespace AutoRegistrator
         // steamcmd waits forever when it asks for input (for example a Steam Guard code), so the build is killed after this time
         private static readonly TimeSpan SteamCmdTimeout = TimeSpan.FromHours(2);
 
-        private readonly object backgroundLocker = new object();
-        private bool backgroundRunning;
-        private bool backgroundRerunRequested;
-
-        public bool IsAnotherBuildQueued => backgroundRerunRequested;
-
         /// <summary>
         /// Starts RunAll on a background thread and returns at once. Callers do not wait for the Steam build.
-        /// If a build is already running, one more build runs after it ends, so the newest default engine and game are used.
+        /// If a build is already running, this build waits for it and runs after it.
         /// </summary>
         public void RunAllInBackground()
         {
-            lock (backgroundLocker)
-            {
-                if (backgroundRunning)
-                {
-                    backgroundRerunRequested = true;
-                    Trace.TraceInformation("SteamDepot build already running, another build will run after it");
-                    return;
-                }
-                backgroundRunning = true;
-            }
-
             Task.Run(() =>
             {
-                while (true)
+                try
                 {
-                    try
-                    {
-                        RunAll();
-                    }
-                    catch (Exception ex)
-                    {
-                        Trace.TraceError("SteamDepot build failed: {0}", ex);
-                    }
-
-                    lock (backgroundLocker)
-                    {
-                        if (!backgroundRerunRequested)
-                        {
-                            backgroundRunning = false;
-                            return;
-                        }
-                        backgroundRerunRequested = false;
-                    }
+                    RunAll();
+                }
+                catch (Exception ex)
+                {
+                    Trace.TraceError("SteamDepot build failed: {0}", ex);
                 }
             });
         }
