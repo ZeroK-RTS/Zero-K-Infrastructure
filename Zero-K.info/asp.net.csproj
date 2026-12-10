@@ -353,6 +353,7 @@
     <Content Include="Views\Planetwars\Ladder.cshtml" />
     <Content Include="Views\Users\MassBan.cshtml" />
     <Content Include="Views\Lobby\BlockedVPNs.cshtml" />
+    <Content Include="Views\Lobby\VpnCheck.cshtml" />
     <Content Include="Views\Forum\SearchResults.cshtml" />
     <Content Include="Views\Forum\Search.cshtml" />
     <Content Include="Views\Planetwars\PwMatchMaker.cshtml" />

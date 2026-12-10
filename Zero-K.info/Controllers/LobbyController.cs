@@ -55,6 +55,18 @@ namespace ZeroKWeb.Controllers
             return View("BlockedVPNs");
         }
 
+        /// <summary>
+        /// Runs the same whois query and matching as the lobby server login check, and shows the result.
+        /// </summary>
+        [Auth(Role = AdminLevel.Moderator)]
+        public ActionResult VpnCheck(string ip)
+        {
+            if (string.IsNullOrWhiteSpace(ip)) return View("VpnCheck", (VpnCheckResult)null);
+            System.Net.IPAddress parsed;
+            if (!System.Net.IPAddress.TryParse(ip.Trim(), out parsed)) return Content("Not a valid IP address");
+            return View("VpnCheck", VpnChecker.Check(ip.Trim(), new ZkDataContext()));
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Auth(Role = AdminLevel.Moderator)]

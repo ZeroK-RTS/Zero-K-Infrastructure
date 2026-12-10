@@ -21,13 +21,17 @@
 </head>
 
     <h1>Blocked VPNs</h1>
-    Powered by <a href="https://apps.db.ripe.net/search/query.html">RIPE</a>
+    Powered by <a href="https://apps.db.ripe.net/db-web-ui/query">RIPE</a> whois.
+    Names shown by other IP lookup sites (for example the ISP on whatismyipaddress.com) often do not appear in the whois answer.
+    Use <a href="@Url.Action("VpnCheck")">VPN check</a> to see the exact values that are checked for an IP, and which entry matches.
+    Steam accounts and accounts with a VPN exception are not checked.
     <br />
     <br />
 
     <h2>Blocked companies</h2>
-    Kicks user if the IP whois contains the company name in the following entries: netname, org-name, descr, role, remarks<br />
-    Only the first key in the whois result is checked, ordered top to bottom.
+    Kicks user if one of these whois entries contains the company name (case is ignored): @string.Join(", ", VpnChecker.CompanyFields)<br />
+    Also kicks user if one of these whois entries is equal to the company name: @string.Join(", ", VpnChecker.CompanyExactFields). Use this to block a whole network by AS number, for example AS9009.<br />
+    All values of each entry are checked, from all whois objects in the answer.
     <br />
     <br />
     <table>
@@ -52,8 +56,8 @@
     <br />
 
     <h2>Blocked hosts</h2>
-    Kicks user if the IP whois contains the company name in the following entries: abuse-mailbox, notify<br />
-    Only the first key in the whois result is checked, ordered top to bottom.
+    Kicks user if one of these whois entries contains the host name (case is ignored): @string.Join(", ", VpnChecker.HostFields)<br />
+    Also kicks user if the reverse DNS name of the IP contains the host name.
     <br />
     <br />
     <table>

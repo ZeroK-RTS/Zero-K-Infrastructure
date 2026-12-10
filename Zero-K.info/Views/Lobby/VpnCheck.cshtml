@@ -1,0 +1,48 @@
+@using ZeroKWeb
+@using ZkData
+@model VpnCheckResult
+@{
+    Page.Title = "VPN check";
+}
+
+<div class="admin">
+    <h1>VPN check</h1>
+    This page runs the same whois query and the same matching as the lobby server login check.
+    Use it to find a name from the whois answer to add to <a href="@Url.Action("BlockedVPNs")">Blocked VPNs</a>.
+    <br />
+    <br />
+    <form action="@Url.Action("VpnCheck")" method="get">
+        IP: <input type="text" name="ip" value="@(Model?.Ip)" />
+        <input type="submit" value="Check" />
+    </form>
+    <br />
+
+    @if (Model != null)
+    {
+        if (Model.Error != null)
+        {
+            <p><b>Whois query failed:</b> @Model.Error<br />The lobby server lets the user log in when this happens.</p>
+        }
+
+        if (Model.IsBlocked)
+        {
+            <h2>Result: login would be blocked</h2>
+            <ul>
+                @foreach (var match in Model.Matches)
+                {
+                    <li>Blocked @match.RuleType <b>@match.Rule</b> found in @match.Field: @match.Value</li>
+                }
+            </ul>
+        }
+        else
+        {
+            <h2>Result: login would be allowed</h2>
+            <p>No entry in Blocked VPNs matches. To block this network, add a blocked company that is part of a value in the whois answer below, or its AS number (origin).</p>
+        }
+        <p>Steam accounts and accounts with a VPN exception are not checked at login.</p>
+        <p>Reverse DNS: @(Model.ReverseDns ?? "(none)")</p>
+
+        <h2>Whois answer</h2>
+        <pre style="white-space: pre-wrap;">@Model.RawWhois</pre>
+    }
+</div>
