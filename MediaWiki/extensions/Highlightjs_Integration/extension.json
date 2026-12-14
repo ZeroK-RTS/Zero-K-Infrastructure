@@ -1,0 +1,58 @@
+{
+    "name": "highlight.js integration",
+    "version": "1.2",
+    "author": "[https://www.mediawiki.org/wiki/User:NikusPokus Nikus Pokus]",
+    "url": "https://www.mediawiki.org/wiki/Extension:Highlightjs_Integration",
+    "license-name": "AGPL-3.0",
+    "description": "Allows to use the client-side syntax highlighter [https://highlightjs.org highlight.js] in MediaWiki",
+    "type": "other",
+    "Hooks": {
+        "ParserFirstCallInit": [
+            "HighlightjsIntegration::onParserFirstCallInit"
+        ],
+        "BeforePageDisplay": [
+            "HighlightjsIntegration::onBeforePageDisplay"
+        ]
+    },
+    "AutoloadClasses": {
+        "HighlightjsIntegration": "HighlightjsIntegration.class.php"
+    },
+    "ResourceModules": {
+        "ext.HighlightjsIntegration": {
+            "scripts": [
+                "highlight/highlight.min.js",
+                "init.js"
+            ],
+            "styles": [
+                "custom.css",
+                "highlight/styles/vs2015.min.css"
+            ]
+        }
+    },
+    "ResourceFileModulePaths": {
+        "localBasePath": ""
+    },
+    "config": {
+        "HighlightTags": {
+            "value": [
+                "syntaxhighlight",
+                "source"
+            ]
+        },
+        "LangMapping": {
+            "value": {
+                "tsql": "sql",
+                "mysql": "sql",
+                "vb": "vbscript",
+                "vba": "vbscript",
+                "xaml": "xml",
+                "mediawiki": "markdown",
+                "asp": "html"
+            }
+        }
+    },
+    "manifest_version": 2,
+    "requires": {
+        "MediaWiki": ">= 1.43"
+    }
+}
