@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using LobbyClient;
 using Ratings;
@@ -24,11 +25,13 @@ namespace ZkLobbyServer
         private bool ring;
         private string mapName;
 
-        public bool Ended { get; private set; } = false;
+        private PollOutcome outcome;
+
+        public bool Ended => outcome != null;
         public string Topic { get; private set; }
         public List<PollOption> Options;
         public Say Creator { get; private set; }
-        public PollOutcome Outcome { get; private set; }
+        public PollOutcome Outcome => outcome;
 
         public event EventHandler<PollOutcome> PollEnded = (sender, outcome) => { };
 
@@ -87,6 +90,9 @@ namespace ZkLobbyServer
             };
         }
 
+        // Votes and the timeout can finish the poll at the same time, only the first one counts.
+        private bool TryEnd(PollOption option) => Interlocked.CompareExchange(ref outcome, new PollOutcome() { ChosenOption = option }, null) == null;
+
         private async Task<bool> CheckEnd(bool timeout, bool forceEnd)
         {
 
@@ -98,7 +104,7 @@ namespace ZkLobbyServer
 
             if (votes[winnerId] >= winCount || timeout && !absoluteMajorityVote)
             {
-                Ended = true;
+                if (!TryEnd(Options[winnerId])) return false;
                 if (yesNoVote)
                 {
                     if (winnerId == 0)
@@ -114,13 +120,12 @@ namespace ZkLobbyServer
                 {
                     battle.SayGame($"Poll: Choose {Options[winnerId].Name}? [END:SUCCESS]");
                 }
-                Outcome = new PollOutcome() { ChosenOption = Options[winnerId] };
                 await Options[winnerId].Action();
                 return true;
             }
             else if (timeout || forceEnd)
             {
-                Ended = true;
+                if (!TryEnd(null)) return false;
                 if (yesNoVote)
                 {
                     battle.SayGame($"Poll: {Topic} [END:FAILED]");
@@ -129,7 +134,6 @@ namespace ZkLobbyServer
                 {
                     battle.SayGame($"Option Poll: {Topic} [END:FAILED]");
                 }
-                Outcome = new PollOutcome() { ChosenOption = null };
                 return true;
             }
             return false;
