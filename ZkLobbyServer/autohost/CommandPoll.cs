@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using LobbyClient;
 using Ratings;
@@ -24,11 +25,13 @@ namespace ZkLobbyServer
         private bool ring;
         private string mapName;
 
-        public bool Ended { get; private set; } = false;
+        private PollOutcome outcome;
+
+        public bool Ended => outcome != null;
         public string Topic { get; private set; }
         public List<PollOption> Options;
         public Say Creator { get; private set; }
-        public PollOutcome Outcome { get; private set; }
+        public PollOutcome Outcome => outcome;
 
         public event EventHandler<PollOutcome> PollEnded = (sender, outcome) => { };
 
@@ -87,28 +90,21 @@ namespace ZkLobbyServer
             };
         }
 
+        // Votes and the timeout can finish the poll at the same time, only the first one counts.
+        private bool TryEnd(PollOption option) => Interlocked.CompareExchange(ref outcome, new PollOutcome() { ChosenOption = option }, null) == null;
+
         private async Task<bool> CheckEnd(bool timeout, bool forceEnd)
         {
 
-            int winnerId;
-            lock (userVotes)
-            {
-                // Another vote or the timeout can finish the poll during the broadcast.
-                if (Ended) return false;
-                List<int> votes = Options.Select((o, i) => userVotes.Count(x => x.Value == i)).ToList();
-                List<int> potentialWinnerIndexes = new List<int>();
-                for (int i = 0; i < votes.Count; i++) if (votes[i] == votes.Max()) potentialWinnerIndexes.Add(i);
-                Random rng = new Random();
-                winnerId = potentialWinnerIndexes[rng.Next(potentialWinnerIndexes.Count)];
+            List<int> votes = Options.Select((o, i) => userVotes.Count(x => x.Value == i)).ToList();
+            List<int> potentialWinnerIndexes = new List<int>();
+            for (int i = 0; i < votes.Count; i++) if (votes[i] == votes.Max()) potentialWinnerIndexes.Add(i);
+            Random rng = new Random();
+            var winnerId = potentialWinnerIndexes[rng.Next(potentialWinnerIndexes.Count)];
 
-                var won = votes[winnerId] >= winCount || timeout && !absoluteMajorityVote;
-                if (!won && !timeout && !forceEnd) return false;
-                Outcome = new PollOutcome { ChosenOption = won ? Options[winnerId] : null };
-                Ended = true;
-            }
-
-            if (Outcome.ChosenOption != null)
+            if (votes[winnerId] >= winCount || timeout && !absoluteMajorityVote)
             {
+                if (!TryEnd(Options[winnerId])) return false;
                 if (yesNoVote)
                 {
                     if (winnerId == 0)
@@ -124,10 +120,12 @@ namespace ZkLobbyServer
                 {
                     battle.SayGame($"Poll: Choose {Options[winnerId].Name}? [END:SUCCESS]");
                 }
-                await Outcome.ChosenOption.Action();
+                await Options[winnerId].Action();
+                return true;
             }
-            else
+            else if (timeout || forceEnd)
             {
+                if (!TryEnd(null)) return false;
                 if (yesNoVote)
                 {
                     battle.SayGame($"Poll: {Topic} [END:FAILED]");
@@ -136,8 +134,9 @@ namespace ZkLobbyServer
                 {
                     battle.SayGame($"Option Poll: {Topic} [END:FAILED]");
                 }
+                return true;
             }
-            return true;
+            return false;
         }
 
         public BattlePollOutcome GetBattlePollOutcome()
@@ -186,7 +185,7 @@ namespace ZkLobbyServer
 
         public async Task End(bool timeout)
         {
-            await CheckEnd(timeout, true);
+            if (!Ended) await CheckEnd(timeout, true);
         }
 
 
@@ -195,13 +194,10 @@ namespace ZkLobbyServer
         {
             if (e == null) return false;
             string ineligibilityReason = EligiblitySelector(e.User);
-            if (ineligibilityReason == null)
+            if (ineligibilityReason == null && !Ended)
             {
-                lock (userVotes)
-                {
-                    if (Ended) return false;
-                    userVotes[e.User] = vote - 1;
-                }
+
+                userVotes[e.User] = vote - 1;
 
                 if (yesNoVote) battle.SayGame(string.Format("Poll: {0} [!y={1}/{3}, !n={2}/{3}]", Topic, userVotes.Count(x => x.Value == 0), userVotes.Count(x => x.Value == 1), winCount));
                 await battle.server.Broadcast(battle.Users.Keys, GetBattlePoll());
