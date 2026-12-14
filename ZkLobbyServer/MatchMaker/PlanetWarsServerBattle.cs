@@ -24,25 +24,15 @@ namespace ZkLobbyServer
             MaxPlayers = option.TeamSize*2;
             prototype = option;
 
-            foreach (var pe in option.Attackers) Users[pe] = new UserBattleStatus(pe, GetUser(pe), GenerateClientScriptPassword(pe)) {AllyNumber = 0};
-            foreach (var pe in option.Defenders) Users[pe] = new UserBattleStatus(pe, GetUser(pe), GenerateClientScriptPassword(pe)) { AllyNumber = 1 };
+            // Attackers keep their slot if they disconnect during defense, so they can be offline here.
+            foreach (var pe in option.Attackers) Users[pe] = new UserBattleStatus(pe, server.GetUser(pe), GenerateClientScriptPassword(pe)) {AllyNumber = 0};
+            foreach (var pe in option.Defenders) Users[pe] = new UserBattleStatus(pe, server.GetUser(pe), GenerateClientScriptPassword(pe)) { AllyNumber = 1 };
 
             if (ModOptions == null) ModOptions = new Dictionary<string, string>();
 
             SetCompetitiveModoptions();
 
             ValidateAndFillDetails();
-        }
-
-        // Attackers keep their slot if they disconnect during defense, so they can be offline here.
-        private User GetUser(string name)
-        {
-            var user = server.ConnectedUsers.Get(name)?.User;
-            if (user != null) return user;
-
-            user = new User();
-            using (var db = new ZkDataContext()) LoginChecker.UpdateUserFromAccount(user, Account.AccountByName(db, name));
-            return user;
         }
 
         public override void ValidateBattleStatus(UserBattleStatus ubs)

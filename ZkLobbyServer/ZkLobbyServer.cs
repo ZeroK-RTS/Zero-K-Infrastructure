@@ -456,6 +456,25 @@ namespace ZkLobbyServer
             Said(this, say);
         }
 
+        /// <summary>
+        /// Returns the connected user. For an offline player, fills a new User from the account (null if there is no such account).
+        /// </summary>
+        public User GetUser(string name)
+        {
+            var user = ConnectedUsers.Get(name)?.User;
+            if (user != null) return user;
+
+            using (var db = new ZkDataContext())
+            {
+                var acc = Account.AccountByName(db, name);
+                if (acc == null) return null;
+
+                user = new User();
+                LoginChecker.UpdateUserFromAccount(user, acc);
+                return user;
+            }
+        }
+
         public async Task PublishAccountUpdate(Account acc)
         {
             ConnectedUser conus;
