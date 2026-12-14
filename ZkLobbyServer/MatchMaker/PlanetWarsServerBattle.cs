@@ -24,26 +24,25 @@ namespace ZkLobbyServer
             MaxPlayers = option.TeamSize*2;
             prototype = option;
 
-            foreach (var pe in option.Attackers) Users[pe] = new UserBattleStatus(pe, server.ConnectedUsers.Get(pe)?.User, GenerateClientScriptPassword(pe)) {AllyNumber = 0};
-            foreach (var pe in option.Defenders) Users[pe] = new UserBattleStatus(pe, server.ConnectedUsers.Get(pe)?.User, GenerateClientScriptPassword(pe)) { AllyNumber = 1 };
-
-            // Committed attackers keep their slots even if they disconnect during defense.
-            var offline = Users.Values.Where(x => x.LobbyUser == null).Select(x => x.Name).ToList();
-            if (offline.Count > 0)
-            {
-                using (var db = new ZkDataContext())
-                {
-                    var ids = db.Accounts.Where(x => offline.Contains(x.Name)).Select(x => new { x.Name, x.AccountID })
-                        .ToDictionary(x => x.Name, x => x.AccountID);
-                    foreach (var name in offline) Users[name].LobbyUser = new User { Name = name, AccountID = ids[name] };
-                }
-            }
+            foreach (var pe in option.Attackers) Users[pe] = new UserBattleStatus(pe, GetUser(pe), GenerateClientScriptPassword(pe)) {AllyNumber = 0};
+            foreach (var pe in option.Defenders) Users[pe] = new UserBattleStatus(pe, GetUser(pe), GenerateClientScriptPassword(pe)) { AllyNumber = 1 };
 
             if (ModOptions == null) ModOptions = new Dictionary<string, string>();
 
             SetCompetitiveModoptions();
 
             ValidateAndFillDetails();
+        }
+
+        // Attackers keep their slot if they disconnect during defense, so they can be offline here.
+        private User GetUser(string name)
+        {
+            var user = server.ConnectedUsers.Get(name)?.User;
+            if (user != null) return user;
+
+            user = new User();
+            using (var db = new ZkDataContext()) LoginChecker.UpdateUserFromAccount(user, Account.AccountByName(db, name));
+            return user;
         }
 
         public override void ValidateBattleStatus(UserBattleStatus ubs)
