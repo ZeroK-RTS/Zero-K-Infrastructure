@@ -547,7 +547,7 @@ namespace ZkLobbyServer
         }
 
 
-        public async Task<bool> StartGame()
+        public LobbyHostingContext GetStartContext()
         {
             var context = GetContext();
 
@@ -563,8 +563,13 @@ namespace ZkLobbyServer
                     plr.IsSpectator = true;
                 }
             }
-            
-            
+            return context;
+        }
+
+        public async Task<bool> StartGame()
+        {
+            var context = GetStartContext();
+
             if (Mode != AutohostMode.None)
             {
                 var balance = IsCbalEnabled ? Balancer.BalanceTeams(context, true, null, null) : Balancer.BalanceTeams(context, true, null, false);

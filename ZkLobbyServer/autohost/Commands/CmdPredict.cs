@@ -57,24 +57,31 @@ namespace ZkLobbyServer
                 }
                 else
                 {
+                    var players = b.GetStartContext().Players.Where(u => !u.IsSpectator).ToList();
+                    if (players.Count < 2)
+                    {
+                        await battle.SayBattle($"!predict needs at least two human teams to work");
+                        return;
+                    }
+
                     switch (battle.Mode)
                     {
                         case PlasmaShared.AutohostMode.Game1v1:
-                            teams = b.Users.Values.Where(u => !u.IsSpectator)
+                            teams = players
                                 .GroupBy(u => u.Name)
                                 .Select(x => x.Select(p => Account.AccountByName(db, p.Name))).ToList();
                             break;
 
                         case PlasmaShared.AutohostMode.Teams:
-                            teams = PartitionBalance.Balance(battle.IsCbalEnabled ? Balancer.BalanceMode.ClanWise : Balancer.BalanceMode.Normal, b.Users.Values.Where(u => !u.IsSpectator).Select(x => x.LobbyUser).Select(x => new PartitionBalance.PlayerItem(x.AccountID, db.Accounts.First(a => a.AccountID == x.AccountID).GetBalancerRating(b.ApplicableRating), x.Clan, x.PartyID)).ToList())
+                            teams = PartitionBalance.Balance(battle.IsCbalEnabled ? Balancer.BalanceMode.ClanWise : Balancer.BalanceMode.Normal, players.Select(x => new PartitionBalance.PlayerItem(x.LobbyID, db.Accounts.First(a => a.AccountID == x.LobbyID).GetBalancerRating(b.ApplicableRating), x.Clan, x.PartyID)).ToList())
                                 .Players
                                 .GroupBy(u => u.AllyID)
                                 .Select(x => x.Select(p => db.Accounts.Where(a => a.AccountID == p.LobbyID).FirstOrDefault())).ToList();
                             break;
 
                         default:
-                            teams = b.Users.Values.Where(u => !u.IsSpectator)
-                                .GroupBy(u => u.AllyNumber)
+                            teams = players
+                                .GroupBy(u => u.AllyID)
                                 .Select(x => x.Select(p => Account.AccountByName(db, p.Name))).ToList();
                             break;
                     }
