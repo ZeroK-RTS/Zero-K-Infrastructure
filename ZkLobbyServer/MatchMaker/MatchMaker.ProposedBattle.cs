@@ -99,6 +99,9 @@ namespace ZkLobbyServer
 
             public bool CanBeAdded(PlayerEntry other, List<PlayerEntry> allPlayers, bool ignoreSizeLimit)
             {
+                // A Coop party can already fill the whole proposal.
+                if (Players.Count >= Size) return false;
+
                 //Trace.TraceError("MM: proposed battle {0} checking {1}", string.Join(", ", Players.Select(x => x.Name)), other.Name);
 
                 if (Players.Contains(other))

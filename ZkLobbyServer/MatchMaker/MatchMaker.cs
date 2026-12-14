@@ -586,7 +586,9 @@ namespace ZkLobbyServer
 
 
             var party = server.PartyManager.GetParty(user.Name);
-            if (party != null) wantedQueues = wantedQueues.Where(x => x.MaxSize / 2 >= party.UserNames.Count).ToList(); // if is in party keep only queues where party fits
+            if (party != null)
+                wantedQueues = wantedQueues.Where(x => party.UserNames.Count <=
+                    (x.Mode == AutohostMode.GameChickens ? x.MaxPartySize : x.MaxSize / 2)).ToList();
 
             if (wantedQueues.Count == 0) // delete
             {
