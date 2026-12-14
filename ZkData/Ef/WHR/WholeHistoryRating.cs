@@ -434,11 +434,15 @@ namespace Ratings
                             continue;
                         }
                         processedPlayers.Add(accountRating.AccountID);
-                        if (Math.Abs(playerRatings[accountRating.AccountID].LadderElo - accountRating.LadderElo ?? 9999) > 0.5
-                            || Math.Abs(playerRatings[accountRating.AccountID].RealElo - accountRating.RealElo) > 0.5
-                            || accountRating.IsRanked != (playerRatings[accountRating.AccountID].Rank < int.MaxValue))
+                        var rating = playerRatings[accountRating.AccountID];
+                        // The decay hour is persisted even when the change is half a point or less.
+                        bool ladderChanged = category == RatingCategory.MatchMaking
+                            ? rating.LadderElo != (float?)accountRating.LadderElo
+                            : Math.Abs(rating.LadderElo - accountRating.LadderElo ?? 9999) > 0.5;
+                        if (ladderChanged || Math.Abs(rating.RealElo - accountRating.RealElo) > 0.5
+                            || accountRating.IsRanked != (rating.Rank < int.MaxValue))
                         {
-                            accountRating.UpdateFromRatingSystem(playerRatings[accountRating.AccountID]);
+                            accountRating.UpdateFromRatingSystem(rating);
                         }
                     }
                     foreach (int player in playerRatings.Keys)
