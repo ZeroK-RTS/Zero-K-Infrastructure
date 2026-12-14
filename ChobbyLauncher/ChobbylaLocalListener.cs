@@ -656,7 +656,7 @@ namespace ChobbyLauncher
                             StartScriptContent = args.StartScriptContent
                         });
                         
-                        CrashReportHelper.CheckAndReportErrors(logs.ToString(), isOk, "Externally launched spring crashed with code " + process.ExitCode, null, args.Engine);
+                        CrashReportHelper.CheckAndReportErrors(logs.ToString(), isOk, null, "Externally launched Spring exited with code " + process.ExitCode, args.Engine);
                     };
                     process.EnableRaisingEvents = true;
                     process.Start();
