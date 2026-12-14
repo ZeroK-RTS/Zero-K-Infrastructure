@@ -13,7 +13,7 @@ namespace ZeroKWeb.SpringieInterface
     public static class MapPicker
     {
         private static Random chickenRand = new Random();
-        private static bool UseNormalMapForChickens { get { return chickenRand.Next(3) == 0; } }
+        private static bool UseNormalMapForChickens { get { lock (chickenRand) return chickenRand.Next(3) == 0; } }
         /// <summary>
         ///     Picks a map and writes a message if applicable
         /// </summary>
@@ -84,19 +84,13 @@ namespace ZeroKWeb.SpringieInterface
                                 x => x.TypeID == ResourceType.Map && x.MapSupportLevel >= level && x.MapIs1v1 == true && x.MapIsSpecial != true).ToList();
                         break;
                     case AutohostMode.GameChickens:
-                        if (!UseNormalMapForChickens)
+                        ret = ret.Where(x => x.TypeID == ResourceType.Map && x.MapSupportLevel >= level && x.MapIsSpecial != true);
+                        var chickenMaps = ret.Where(x => x.MapIsChickens == true);
+                        var preferNormal = UseNormalMapForChickens;
+                        if (!preferNormal) list = chickenMaps.ToList();
+                        if (preferNormal || list.Count == 0)
                         {
-                            ret =
-                            ret.Where(
-                                x =>
-                                    x.TypeID == ResourceType.Map && x.MapSupportLevel >= level && x.MapIsSpecial != true && x.MapIsChickens == true);
-                        }
-                        if (!ret.Any() || UseNormalMapForChickens)
-                        {
-                            ret = ret.Where(
-                                x =>
-                                    x.TypeID == ResourceType.Map && x.MapSupportLevel >= level && x.MapIsSpecial != true &&
-                                    (x.MapWaterLevel == 1));
+                            ret = ret.Where(x => x.MapWaterLevel == 1);
                             if (humanPlayers > 5) ret = ret.Where(x => x.MapHeight * x.MapHeight + x.MapWidth * x.MapWidth > 16 * 16);
                             else if (humanPlayers > 4)
                                 ret =
@@ -106,10 +100,9 @@ namespace ZeroKWeb.SpringieInterface
                                             x.MapHeight * x.MapHeight + x.MapWidth * x.MapWidth <= 24 * 24);
                             else if (humanPlayers > 2) ret = ret.Where(x => x.MapHeight * x.MapHeight + x.MapWidth * x.MapWidth <= 24 * 24 || x.MapIs1v1 == true);
                             else ret = ret.Where(x => x.MapHeight * x.MapHeight + x.MapWidth * x.MapWidth <= 16 * 16 || x.MapIs1v1 == true);
+                            list = ret.ToList();
+                            if (preferNormal && list.Count == 0) list = chickenMaps.ToList();
                         }
-
-                        list = ret.ToList();
-
                         break;
                     case AutohostMode.GameFFA:
                         list =
