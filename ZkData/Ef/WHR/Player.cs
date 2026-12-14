@@ -258,13 +258,9 @@ namespace Ratings
             float varSum = 0;
             bool onLadder = false;
             int currentDay = RatingSystems.ConvertDateToDays(DateTime.UtcNow);
-            int minAveDay = currentDay - GlobalConst.LadderAverageDays;
-            int minActiveDay = currentDay - GlobalConst.LadderActivityDays;
-            if (this.category == RatingCategory.MatchMaking)
-            {
-                minAveDay = currentDay - GlobalConst.MatchMakingLadderAverageDays;
-                minActiveDay = currentDay - GlobalConst.MatchMakingLadderActivityDays;
-            }
+            var ladder = GlobalConst.GetLadderConfig(category);
+            int minAveDay = currentDay - ladder.AverageDays;
+            int minActiveDay = currentDay - ladder.ActivityDays;
             for (int i = 0; i < days.Count; i++)
             {
                 if (days[i].weight > 0 && days[i].day >= minActiveDay) // if any game played that day
