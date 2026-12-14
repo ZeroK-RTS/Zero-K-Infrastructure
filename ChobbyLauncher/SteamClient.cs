@@ -329,16 +329,14 @@ namespace ChobbyLauncher
             MySteamNameSanitized = Utils.StripInvalidLobbyNameChars(GetMyName());
 
             
-            var ev = new EventWaitHandle(false, EventResetMode.ManualReset);
             AuthToken = GetClientAuthTokenHex();
+            // The lobby callback runs in SteamAPI.RunCallbacks after OnSteamOnline returns.
             CreateLobbyAsync((lobbyID) =>
             {
                 if (lobbyID != null) LobbyID = lobbyID;
-                ev.Set();
             });
             SteamNetworking.AllowP2PPacketRelay(true);
             Friends = GetFriends();
-            ev.WaitOne(2000);
             SteamOnline?.Invoke();
         }
 
