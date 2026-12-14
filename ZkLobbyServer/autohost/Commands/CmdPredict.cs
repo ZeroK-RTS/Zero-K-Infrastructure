@@ -34,9 +34,7 @@ namespace ZkLobbyServer
             var b = battle;
             List<IEnumerable<Account>> teams;
 
-            RatingCategory cat = RatingCategory.Casual;
-            if (b.IsMatchMakerBattle) cat = RatingCategory.MatchMaking;
-            if (b.Mode == PlasmaShared.AutohostMode.Planetwars) cat = RatingCategory.Planetwars;
+            var cat = b.ApplicableRating;
 
             using (var db = new ZkDataContext())
             {
