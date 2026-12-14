@@ -18,11 +18,10 @@ namespace ZkLobbyServer
 
         public override string Arm(ServerBattle battle, Say e, string arguments = null)
         {
-            Map = string.IsNullOrEmpty(arguments)
-                ? MapPicker.GetRecommendedMap(battle.GetContext(), (battle.MinimalMapSupportLevel > MapSupportLevel.Featured) ? battle.MinimalMapSupportLevel : MapSupportLevel.Featured)
-                : MapPicker.FindResources(ResourceType.Map, arguments, battle.MinimalMapSupportLevel, true).FirstOrDefault();
+            // A multi-map poll builds its own choices, excluding the current map.
+            if (string.IsNullOrEmpty(arguments)) return "Choose the next map";
 
-
+            Map = MapPicker.FindResources(ResourceType.Map, arguments, battle.MinimalMapSupportLevel, true).FirstOrDefault();
             if (Map == null)
             {
                 var unsupportedMap = MapPicker.FindResources(ResourceType.Map, arguments, MapSupportLevel.None).FirstOrDefault();
@@ -66,14 +65,25 @@ namespace ZkLobbyServer
 
         public override async Task ExecuteArmed(ServerBattle battle, Say e)
         {
-            if (Map != null)
+            if (Map == null)
             {
-                await battle.SwitchMap(Map.InternalName);
-                await battle.SayBattle($"Changing map to {Map.MapNameWithDimensions()}");
-                if (Map.MapSupportLevel < MapSupportLevel.Supported) await battle.SayBattle($"This map is not officially supported!");
-                if (alternativeMap != null) await battle.SayBattle($"Did you mean {alternativeMap.InternalName} {GlobalConst.BaseSiteUrl}/Maps/Detail/{alternativeMap.ResourceID}?");
+                Map = MapPicker.GetRecommendedMap(battle.GetContext(), (battle.MinimalMapSupportLevel > MapSupportLevel.Featured) ? battle.MinimalMapSupportLevel : MapSupportLevel.Featured);
+                if (Map == null)
+                {
+                    await battle.Respond(e, "No suitable map found.");
+                    return;
+                }
+                if (Map.InternalName == battle.MapName)
+                {
+                    await battle.Respond(e, "Already on this map.");
+                    return;
+                }
             }
-            
+
+            await battle.SwitchMap(Map.InternalName);
+            await battle.SayBattle($"Changing map to {Map.MapNameWithDimensions()}");
+            if (Map.MapSupportLevel < MapSupportLevel.Supported) await battle.SayBattle($"This map is not officially supported!");
+            if (alternativeMap != null) await battle.SayBattle($"Did you mean {alternativeMap.InternalName} {GlobalConst.BaseSiteUrl}/Maps/Detail/{alternativeMap.ResourceID}?");
         }
     }
 }

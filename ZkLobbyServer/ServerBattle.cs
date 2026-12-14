@@ -1190,6 +1190,7 @@ namespace ZkLobbyServer
                     {
                         map = MapPicker.GetRecommendedMap(GetContext(), (MinimalMapSupportLevel < MapSupportLevel.Featured) ? MapSupportLevel.Supported : MinimalMapSupportLevel, db.Resources.Where(x => !pickedMaps.Contains(x.ResourceID)));
                     }
+                    if (map == null) break;
                     pickedMaps.Add(map.ResourceID);
                     options.Add(new PollOption()
                     {
@@ -1200,13 +1201,18 @@ namespace ZkLobbyServer
                         Action = async () =>
                         {
                             var cmd = new CmdMap().Create();
-                            cmd.Arm(this, null, map.ResourceID.ToString());
+                            if (cmd.Arm(this, null, map.ResourceID.ToString()) == null) return;
                             if (cmd.Access == BattleCommand.AccessType.NotIngame && spring.IsRunning) return;
                             if (cmd.Access == BattleCommand.AccessType.Ingame && !spring.IsRunning) return;
                             await cmd.ExecuteArmed(this, null);
                         }
                     });
                 }
+            }
+            if (options.Count == 0)
+            {
+                await SayBattle("No other suitable maps found.");
+                return false;
             }
             return await StartVote(new CmdMap().GetIneligibilityReasonFunc(this), options, null, "Choose the next map", poll, MapVoteTime);
         }
