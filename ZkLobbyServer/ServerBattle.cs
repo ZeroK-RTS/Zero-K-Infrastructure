@@ -66,7 +66,6 @@ namespace ZkLobbyServer
         public ZkLobbyServer server;
         public DedicatedServer spring;
         public string battleInstanceGuid;
-        PlayerTeam startGameStatus;
 
         public int InviteMMPlayers { get; protected set; } = int.MaxValue; //will invite players to MM after each battle if more than X players
 
@@ -194,18 +193,18 @@ namespace ZkLobbyServer
             return null;
         }
 
-        public ConnectSpring GetConnectSpringStructure(string scriptPassword, bool isSpectator)
+        public ConnectSpring GetConnectSpringStructure(LobbyHostingContext start, string scriptPassword, bool isSpectator)
         {
             return new ConnectSpring()
             {
-                Engine = EngineVersion,
+                Engine = start.EngineVersion,
                 Ip = hostingIp,
                 Port = hostingPort,
-                Map = MapName,
-                Game = ModName,
+                Map = start.Map,
+                Game = start.Mod,
                 ScriptPassword = scriptPassword,
-                Mode = Mode,
-                Title = Title,
+                Mode = start.Mode,
+                Title = start.Title,
                 IsSpectator = isSpectator,
             };
         }
@@ -405,7 +404,8 @@ namespace ZkLobbyServer
         {
             UserBattleStatus ubs;
 
-            startGameStatus = spring.LobbyStartContext.Players.FirstOrDefault(x => x.Name == conus.Name);
+            var start = spring.LobbyStartContext;
+            var startGameStatus = start.Players.FirstOrDefault(x => x.Name == conus.Name);
             
             if (!Users.TryGetValue(conus.Name, out ubs) && !(IsInGame && startGameStatus != null))
                 if (IsPassworded && (Password != joinPassword))
@@ -416,12 +416,12 @@ namespace ZkLobbyServer
             var pwd = GenerateClientScriptPassword(conus.Name);
             spring.AddUser(conus.Name, pwd, conus.User);
 
-            if (spring.Context.LobbyStartContext.Players.Any(x => x.Name == conus.Name) && conus.MyBattle != this)
+            if (startGameStatus != null && conus.MyBattle != this)
             {
                 await ProcessPlayerJoin(conus, joinPassword);
             }
 
-            await conus.SendCommand(GetConnectSpringStructure(pwd, startGameStatus?.IsSpectator != false));
+            await conus.SendCommand(GetConnectSpringStructure(start, pwd, startGameStatus?.IsSpectator != false));
         }
 
 
@@ -590,7 +590,7 @@ namespace ZkLobbyServer
                 if (us != null)
                 {
                     ConnectedUser user;
-                    if (server.ConnectedUsers.TryGetValue(us.Name, out user)) await user.SendCommand(GetConnectSpringStructure(us.ScriptPassword, startSetup?.Players.FirstOrDefault(x=>x.Name == us.Name)?.IsSpectator != false));
+                    if (server.ConnectedUsers.TryGetValue(us.Name, out user)) await user.SendCommand(GetConnectSpringStructure(startSetup, us.ScriptPassword, startSetup.Players.FirstOrDefault(x=>x.Name == us.Name)?.IsSpectator != false));
                 }
             await server.Broadcast(server.ConnectedUsers.Values, new BattleUpdate() { Header = GetHeader() });
 
