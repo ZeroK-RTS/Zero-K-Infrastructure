@@ -107,7 +107,7 @@ namespace PlasmaDownloader.Torrents
 
                     // uses non torrent downloader 
                     var wd = new WebFileDownload(e.links.OrderByDescending(x => x.Contains("zero-k.info")).FirstOrDefault(),
-                        GetDestPath(down.TypeOfResource, down.FileName), incomingFolder);
+                        GetDestPath(down.TypeOfResource, down.FileName), incomingFolder) { RegisteredLength = tor.Size };
                     //var wd = new WebMultiDownload(e.links.Shuffle(), GetDestPath(down.TypeOfResource, down.FileName), incomingFolder, tor);
                     
                     
