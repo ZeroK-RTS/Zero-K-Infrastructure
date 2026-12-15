@@ -318,15 +318,22 @@ namespace ZeroKWeb.Controllers
                     // set factions of members
                     Faction oldFaction = orgClan.Faction;
                     orgClan.FactionID = clan.FactionID; 
-                    foreach (Account member in orgClan.Accounts)
+                    var moving = orgClan.Accounts.Where(x => x.FactionID != clan.FactionID).ToList();
+                    var leavingFaction = moving.Any(x => x.FactionID != null);
+                    foreach (Account member in moving)
                     {
-                        if (member.FactionID != clan.FactionID && member.FactionID != null)
-                        {
+                        if (member.FactionID != null)
                             FactionsController.PerformLeaveFaction(member.AccountID, true, db);
-                        }
                         member.FactionID = clan.FactionID;
                     }
                     db.SaveChanges();
+                    if (leavingFaction) PlanetWarsTurnHandler.SetPlanetOwners(new PlanetwarsEventCreator(), db);
+                    foreach (var member in moving)
+                    {
+                        // The editor's account is published at the end of this action.
+                        if (member != acc) await Global.Server.PublishAccountUpdate(member);
+                        await Global.Server.PublishUserProfileUpdate(member);
+                    }
                     if (clan.FactionID != null) 
                         db.Events.InsertOnSubmit(PlanetwarsEventCreator.CreateEvent("Clan {0} moved to faction {1}", orgClan, orgClan.Faction));
                     else
