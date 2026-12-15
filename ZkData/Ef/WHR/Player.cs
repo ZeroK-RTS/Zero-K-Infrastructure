@@ -296,11 +296,28 @@ namespace Ratings
 
         public void AddGame(Game game)
         {
-            if (days.Count == 0 || days[days.Count - 1].day != game.day)
+            int index = days.Count - 1;
+            if (index >= 0 && days[index].day > game.day)
+            {
+                // A game started before midnight can finish after a newer one.
+                // Do not invalidate the variance cache in the middle of a Newton step.
+                lock (whrLock)
+                {
+                    AddGame(game, game.day < days[0].day ? -1 : FindDayBefore(game.day));
+                }
+                return;
+            }
+            AddGame(game, index);
+        }
+
+        private void AddGame(Game game, int index)
+        {
+            if (index < 0 || days[index].day != game.day)
             {
                 PlayerDay newPDay = new PlayerDay(this, game.day);
-                if (days.Count == 0)
+                if (index < 0)
                 {
+                    if (days.Count > 0) days[0].isFirstDay = false;
                     newPDay.isFirstDay = true;
                     newPDay.totalGames = 2;
                     newPDay.SetGamma(1);
@@ -308,23 +325,36 @@ namespace Ratings
                 }
                 else
                 {
-                    newPDay.totalWeight = days[days.Count - 1].totalWeight;
-                    newPDay.totalGames = days[days.Count - 1].totalGames;
-                    newPDay.SetGamma(days[days.Count - 1].GetGamma());
-                    newPDay.naturalRatingVariance = days[days.Count - 1].naturalRatingVariance + (float)Math.Sqrt(game.day - days[days.Count - 1].day) * GlobalConst.NaturalRatingVariancePerDay(days[days.Count - 1].totalWeight);
+                    var previous = days[index];
+                    newPDay.totalWeight = previous.totalWeight;
+                    newPDay.totalGames = previous.totalGames;
+                    newPDay.SetGamma(previous.GetGamma());
+                    newPDay.naturalRatingVariance = previous.naturalRatingVariance + (float)Math.Sqrt(game.day - previous.day) * GlobalConst.NaturalRatingVariancePerDay(previous.totalWeight);
                 }
-                days.Add(newPDay);
+                index++;
+                days.Insert(index, newPDay);
             }
             if (game.playerFinder.ContainsKey(this))
             {
-                game.loserDays[this] = days[days.Count - 1];
+                game.loserDays[this] = days[index];
             }
             else
             {
-                game.winnerDays[this] = days[days.Count - 1];
+                game.winnerDays[this] = days[index];
             }
 
-            days[days.Count - 1].AddGame(game);
+            days[index].AddGame(game);
+            if (index < days.Count - 1)
+            {
+                // Later days use cumulative counts for game term offsets and variance.
+                var weight = game.GetPlayerWeight(this);
+                for (int i = index + 1; i < days.Count; i++)
+                {
+                    days[i].totalGames++;
+                    days[i].totalWeight += weight;
+                }
+                sigma2.Clear();
+            }
         }
 
         private int FindDayBefore(int date)
