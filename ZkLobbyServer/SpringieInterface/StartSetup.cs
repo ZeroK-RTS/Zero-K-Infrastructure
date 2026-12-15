@@ -111,6 +111,10 @@ namespace ZeroKWeb.SpringieInterface
                     ret.ModOptions["pw_defenderWinKillCC"] = GlobalConst.PlanetWarsDefenderWinKillCcMultiplier.ToString(CultureInfo.InvariantCulture);
                 }
 
+                var ratingSystem = RatingSystems.GetRatingSystem(context.ApplicableRating);
+                var elos = context.Players.Select(x => x.LobbyID).Distinct().ToDictionary(id => id, id => ratingSystem.GetPlayerRating(id).Elo);
+                var playerElos = context.Players.Where(x => !x.IsSpectator).Select(x => elos[x.LobbyID]).ToList();
+
                 // write player custom keys (level, elo, is muted, etc.)
                 foreach (var p in context.Players)
                 {
@@ -135,12 +139,9 @@ namespace ZeroKWeb.SpringieInterface
                         //userParams["mm_elo"] = Math.Round(user.EffectiveMmElo).ToString();
                         //userParams["casual_elo"] = Math.Round(user.EffectiveElo).ToString();
 
-                        userParams["elo"] = Math.Round(user.GetRating(context.ApplicableRating).Elo).ToString();
-                        userParams["elo_order"] = context.Players.Where(x => !x.IsSpectator)
-                            .Select(x => db.Accounts.First(y => y.AccountID == x.LobbyID))
-                            .Where(x => x.GetRating(context.ApplicableRating).Elo > user.GetRating(context.ApplicableRating).Elo)
-                            .Count()
-                            .ToString();
+                        var elo = elos[p.LobbyID];
+                        userParams["elo"] = Math.Round(elo).ToString();
+                        userParams["elo_order"] = playerElos.Count(x => x > elo).ToString();
 
                         userParams["icon"] = user.GetIconName();
                         userParams["avatar"] = user.Avatar;
