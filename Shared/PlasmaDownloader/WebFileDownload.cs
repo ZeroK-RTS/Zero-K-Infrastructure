@@ -14,6 +14,7 @@ namespace PlasmaDownloader
     readonly string tempFilePath;
     readonly string url;
     WebClient wc;
+    internal long? RegisteredLength { get; set; }
 
     public WebFileDownload(string url, string targetFilePath, string tempFolder, string name = null)
     {
@@ -48,19 +49,30 @@ namespace PlasmaDownloader
       }
       else
       {
-        Trace.TraceInformation("{0} Completed - {1}", Name, Utils.PrintByteLength(Length));
         try
         {
-          File.Delete(targetFilePath);
+          // A mirror can serve a newer archive than the registered torrent.
+          var expected = long.TryParse(wc.ResponseHeaders?["Content-Length"], out var length)
+            ? length : RegisteredLength;
+
+          var received = new FileInfo(tempFilePath).Length;
+          if (expected.HasValue && received != expected.Value)
+          {
+            Trace.TraceError("{0} failed: expected {1} bytes, received {2}", Name, expected, received);
+            Utils.SafeDelete(tempFilePath);
+            Finish(false);
+            return;
+          }
+
+          if (RegisteredLength.HasValue && received != RegisteredLength.Value)
+            Trace.TraceWarning("{0} matched HTTP Content-Length ({1} bytes) but the registered size is {2} bytes", Name, received, RegisteredLength);
+
+          tempFilePath.RenameWithOverwrite(targetFilePath);
+          Trace.TraceInformation("{0} Completed - {1}", Name, Utils.PrintByteLength(received));
         }
-        catch {}
-        try
+        catch (Exception ex)
         {
-          File.Move(tempFilePath, targetFilePath);
-        }
-        catch
-        {
-          Trace.TraceError("Error moving file from {0} to {0}", tempFilePath, targetFilePath);
+          Trace.TraceError("Error moving file from {0} to {1}: {2}", tempFilePath, targetFilePath, ex);
           Finish(false);
           return;
         }
