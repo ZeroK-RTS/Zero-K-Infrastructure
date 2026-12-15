@@ -88,7 +88,7 @@ namespace PlasmaDownloader.Torrents
                     }
 
 
-                    if (!plasmaDownloader.ForceMapRedownload)
+                    if (!plasmaDownloader.ForceMapRedownload || e.resourceType != ResourceType.Map)
                     {
                         var defPath = Utils.MakePath(plasmaDownloader.SpringPaths.WritableDirectory,
                             down.TypeOfResource == DownloadType.MAP ? "maps" : "games",
