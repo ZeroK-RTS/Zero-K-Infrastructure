@@ -33,9 +33,7 @@ namespace Ratings
         IDictionary<int, PlayerRating> playerOldRatings = new ConcurrentDictionary<int, PlayerRating>();
         IDictionary<int, PlayerRating> playerRatings = new ConcurrentDictionary<int, PlayerRating>();
         IDictionary<int, Player> players = new Dictionary<int, Player>();
-        SortedDictionary<float, int> sortedPlayers = new SortedDictionary<float, int>();
         List<int> topPlayers = new List<int>();
-        IDictionary<int, float> playerKeys = new Dictionary<int, float>();
         Random rand = new Random();
         private Timer ladderRecalculationTimer;
         private int activePlayers = 0;
@@ -67,9 +65,7 @@ namespace Ratings
 
             playerRatings = new ConcurrentDictionary<int, PlayerRating>();
             players = new Dictionary<int, Player>();
-            sortedPlayers = new SortedDictionary<float, int>();
             topPlayers = new List<int>();
-            playerKeys = new Dictionary<int, float>();
             activePlayers = 0;
 
 
@@ -221,12 +217,12 @@ namespace Ratings
                 using (ZkDataContext db = new ZkDataContext())
                 {
                     List<int> retIDs = topPlayers.Take(count).ToList();
-                    laddersCache = db.Accounts
+                    var accounts = db.Accounts
                         .Where(a => retIDs.Contains(a.AccountID))
                         .Include(a => a.Clan)
                         .Include(a => a.Faction)
-                        .OrderByDescending(x => x.AccountRatings.Where(r => r.RatingCategory == category).Select(r => r.LadderElo).DefaultIfEmpty(-1).FirstOrDefault())
-                        .ToList();
+                        .ToDictionary(a => a.AccountID);
+                    laddersCache = retIDs.Where(accounts.ContainsKey).Select(id => accounts[id]).ToList();
                 }
             }
             return laddersCache.Take(count).ToList();
@@ -241,14 +237,14 @@ namespace Ratings
 
                 using (ZkDataContext db = new ZkDataContext())
                 {
-                    foreach (var pair in sortedPlayers)
+                    foreach (var id in topPlayers)
                     {
                         Account acc = db.Accounts
-                            .Where(a => (a.AccountID) == pair.Value)
+                            .Where(a => (a.AccountID) == id)
                             .Include(a => a.Clan)
                             .Include(a => a.Faction)
                             .FirstOrDefault();
-                        if (playerRatings[pair.Value].Rank < int.MaxValue && selector.Invoke(acc))
+                        if (selector(acc))
                         {
                             if (counter++ >= count) break;
                             retval.Add(acc);
@@ -264,21 +260,7 @@ namespace Ratings
         {
             lock (updateLockInternal)
             {
-                int counter = 0;
-                List<Account> retval = new List<Account>();
-
-                Account acc;
-                foreach (var pair in sortedPlayers)
-                {
-                    if (!accounts.ContainsKey(pair.Value)) continue;
-                    acc = accounts[pair.Value];
-                    if (playerRatings[pair.Value].Rank < int.MaxValue)
-                    {
-                        if (counter++ >= count) break;
-                        retval.Add(acc);
-                    }
-                }
-                return retval;
+                return topPlayers.Where(accounts.ContainsKey).Take(count).Select(id => accounts[id]).ToList();
             }
         }
 
@@ -541,48 +523,40 @@ namespace Ratings
                             ladderElo = (float?)db.AccountRatings.Where(x => x.AccountID == p.id && x.RatingCategory == category).FirstOrDefault()?.LadderElo ?? DefaultRating.LadderElo;
                         }
                         playerRatings[p.id] = new PlayerRating(int.MaxValue, 1, elo, lastNaturalRatingVar, GlobalConst.NaturalRatingVariancePerDay(lastDay.totalWeight), lastDay.day, currentDay, ladderElo, p.onLadder);
-                        float rating = -playerRatings[p.id].LadderElo;
-                        if (playerKeys.ContainsKey(p.id))
-                        {
-                            sortedPlayers.Remove(playerKeys[p.id]);
-                        }
-                        while (sortedPlayers.ContainsKey(rating))
-                        {
-                            rating += 0.01f;
-                        }
-                        playerKeys[p.id] = rating;
-                        sortedPlayers[rating] = p.id;
                         if (playerRatings[p.id].Ranked)
                         {
                             playerCount++;
                         }
                     }
                 }
+                // Keep equal ratings together without shifting them past lower scores.
+                var sortedPlayers = playerRatings.OrderByDescending(x => x.Value.LadderElo).ThenBy(x => x.Key).ToList();
                 this.activePlayers = playerCount;
                 int rank = 0;
                 List<int> newTopPlayers = new List<int>();
                 List<float> newPercentileBrackets = new List<float>();
-                newPercentileBrackets.Add(playerRatings[sortedPlayers.First().Value].LadderElo);
+                newPercentileBrackets.Add(sortedPlayers.First().Value.LadderElo);
                 float percentile;
                 float[] percentilesRev = Ranks.Percentiles.Reverse().ToArray();
                 foreach (var pair in sortedPlayers)
                 {
-                    if (playerRatings[pair.Value].Ranked)
+                    var rating = pair.Value;
+                    if (rating.Ranked)
                     {
-                        newTopPlayers.Add(pair.Value);
-                        if (rank == matched && rank < topPlayers.Count && topPlayers[rank] == pair.Value) matched++;
+                        newTopPlayers.Add(pair.Key);
+                        if (rank == matched && rank < topPlayers.Count && topPlayers[rank] == pair.Key) matched++;
                         rank++;
                         percentile = (float)rank / activePlayers;
-                        if (newPercentileBrackets.Count <= Ranks.Percentiles.Length && percentile > percentilesRev[newPercentileBrackets.Count - 1]) newPercentileBrackets.Add(playerRatings[pair.Value].LadderElo);
-                        playerRatings[pair.Value].ApplyLadderUpdate(rank, percentile, currentDay, true);
+                        if (newPercentileBrackets.Count <= Ranks.Percentiles.Length && percentile > percentilesRev[newPercentileBrackets.Count - 1]) newPercentileBrackets.Add(rating.LadderElo);
+                        rating.ApplyLadderUpdate(rank, percentile, currentDay, true);
                     }
-                    else if (playerRatings[pair.Value].Rank < int.MaxValue)
+                    else if (rating.Rank < int.MaxValue)
                     {
-                        playerRatings[pair.Value].ApplyLadderUpdate(int.MaxValue, 1, currentDay, false);
+                        rating.ApplyLadderUpdate(int.MaxValue, 1, currentDay, false);
                     }
                 }
                 if (rank != playerCount) Trace.TraceWarning("WHR has " + playerCount + " active players, but " + rank + " sorted active players");
-                while (newPercentileBrackets.Count < Ranks.Percentiles.Length + 1) newPercentileBrackets.Add(playerRatings[sortedPlayers.Last().Value].LadderElo);
+                while (newPercentileBrackets.Count < Ranks.Percentiles.Length + 1) newPercentileBrackets.Add(sortedPlayers.Last().Value.LadderElo);
                 PercentileBrackets = newPercentileBrackets.Select(x => x).Reverse().ToArray();
                 topPlayers = newTopPlayers;
                 laddersCache = new List<Account>();
