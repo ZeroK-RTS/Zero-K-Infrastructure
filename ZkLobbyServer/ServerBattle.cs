@@ -1316,10 +1316,6 @@ namespace ZkLobbyServer
                 StopVote();
             }
             catch { }
-            finally
-            {
-                pollTimer.Start();
-            }
         }
 
 
