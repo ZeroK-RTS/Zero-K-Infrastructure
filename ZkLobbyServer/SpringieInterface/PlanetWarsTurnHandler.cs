@@ -726,7 +726,7 @@ public static class PlanetWarsTurnHandler
                 if (entry.FactionID == planet.OwnerFactionID ||
                     planet.Faction.HasTreatyRight(entry.Faction, x => x.EffectPreventDropshipAttack == true, planet))
                 {
-                    planet.Faction.SpendDropships(-entry.Dropships);
+                    entry.Faction.ProduceDropships(entry.Dropships);
                     entry.Dropships = 0;
                 }
             }
