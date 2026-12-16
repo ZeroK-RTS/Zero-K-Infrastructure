@@ -7,7 +7,7 @@
     grid.AddCol("sort", x => Html.DisplayFor(m => x)).SetSort(x => x.ForumPostID).SetWidth("100%");
     if (Model.GoToPost != 0)
     {
-        grid.PageNumber = 1 + ForumController.GetPostPage(Model.Thread.ForumPosts.First(x => x.ForumPostID == Model.GoToPost));
+        grid.PageNumber = 1 + Model.Data.Count(x => x.ForumPostID < Model.GoToPost) / grid.PageSize;
     }
 }
 <div id="gposts">
@@ -34,7 +34,8 @@
     {
         <script language="javascript" type="text/javascript">
             $(document).ready(function() {
-                document.getElementById("post@(Model.GoToPost)").scrollIntoView();
+                var post = document.getElementById("post@(Model.GoToPost)");
+                if (post) post.scrollIntoView();
             });
         </script>
     }

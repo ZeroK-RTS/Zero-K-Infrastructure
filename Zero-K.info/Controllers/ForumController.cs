@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data.Entity;
 using System.Linq;
 using System.Transactions;
 using System.Web.Mvc;
@@ -157,7 +158,7 @@ namespace ZeroKWeb.Controllers
 
             var thread = db.ForumThreads.First(x => x.ForumThreadID == model.ThreadID && (x.RestrictedClanID == null || x.RestrictedClanID == Global.ClanID));
 
-            var posts = thread.ForumPosts.AsQueryable();
+            var posts = db.ForumPosts.Where(x => x.ForumThreadID == thread.ForumThreadID);
 
             if (!string.IsNullOrEmpty(model.Search))
             {
@@ -169,7 +170,10 @@ namespace ZeroKWeb.Controllers
                 if (filterAccountID.HasValue) posts = posts.Where(x => x.AuthorAccountID == filterAccountID);
             }
 
-            model.Data = posts.OrderBy(x => x.ForumPostID);
+            model.Data = posts.Include(x => x.Account.Clan)
+                .Include(x => x.Account.Faction)
+                .Include(x => x.ForumPostEdits)
+                .OrderBy(x => x.ForumPostID);
             model.Thread = thread;
 
             if (!model.DisablePostComment)
