@@ -90,7 +90,7 @@ namespace ZkData
         {
             get
             {
-                if (MapRatingCount > 0) return MapRatingSum / MapRatingCount;
+                if (MapRatingCount > 0) return (double?)MapRatingSum / MapRatingCount;
                 else return null;
             }
         }

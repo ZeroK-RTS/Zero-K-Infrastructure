@@ -107,7 +107,7 @@ namespace ZeroKWeb.Controllers
                               .OrderByDescending(x => x.ForumThread.LastPost),
                         TopRated =
                             db.Resources.Where(x => x.TypeID == ResourceType.Map && x.MapRatingCount > 0)
-                              .OrderByDescending(x => x.MapRatingSum/x.MapRatingCount),
+                              .OrderByDescending(x => (double?)x.MapRatingSum / x.MapRatingCount),
                         MostDownloads = db.Resources.Where(x => x.TypeID == ResourceType.Map).OrderByDescending(x => x.DownloadCount)
                     });
             }
