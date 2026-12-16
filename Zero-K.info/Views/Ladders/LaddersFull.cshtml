@@ -7,13 +7,14 @@
 @{
     Page.Title = "Award ladders";
 
-    var grid = new UniGrid<Indexed<Account>>(Model.Data, "Ladders");
+    var grid = new UniGrid<AccountRating>(Model.Data, "Ladders");
 
-    grid.AddCol("Rank", x => string.Format("{0}.",x.Index + 1));
-    grid.AddCol("Player", x => Html.PrintAccount(x.Item));
-    grid.AddCol("Ladder Rating", x => Math.Round(x.Item.AccountRatings.Where(r => r.RatingCategory == Model.RatingCategory).FirstOrDefault().LadderElo ?? WholeHistoryRating.DefaultRating.LadderElo));
-    grid.AddCol("True Rating", x => string.Format("{0} ± {1}", Math.Round(x.Item.AccountRatings.Where(r => r.RatingCategory == Model.RatingCategory).FirstOrDefault().RealElo), Math.Round(x.Item.AccountRatings.Where(r => r.RatingCategory == Model.RatingCategory).FirstOrDefault().EloStdev, 1)));
-    grid.AddCol("History", x => @Html.ActionLink("Show history", "Ratings", "Charts", new { RatingCategory = (int)Model.RatingCategory, UserId = x.Item.AccountID }, null));
+    int row = 0;
+    grid.AddCol("Rank", x => string.Format("{0}.", (grid.PageNumber - 1) * grid.PageSize + ++row));
+    grid.AddCol("Player", x => Html.PrintAccount(x.Account));
+    grid.AddCol("Ladder Rating", x => Math.Round(x.LadderElo ?? WholeHistoryRating.DefaultRating.LadderElo));
+    grid.AddCol("True Rating", x => string.Format("{0} ± {1}", Math.Round(x.RealElo), Math.Round(x.EloStdev, 1)));
+    grid.AddCol("History", x => @Html.ActionLink("Show history", "Ratings", "Charts", new { RatingCategory = (int)Model.RatingCategory, UserId = x.AccountID }, null));
 
     grid.PageSize = 50;
 }
