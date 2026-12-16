@@ -521,6 +521,10 @@ namespace Ratings
                 int playerCount = 0;
                 using (var db = new ZkDataContext())
                 {
+                    var savedRatings = completelyInitialized ? null : db.AccountRatings
+                        .Where(x => x.RatingCategory == category)
+                        .Select(x => new { x.AccountID, x.LadderElo })
+                        .ToDictionary(x => x.AccountID, x => x.LadderElo);
                     foreach (var p in players)
                     {
                         if (p.days.Count == 0)
@@ -535,6 +539,11 @@ namespace Ratings
                         if (playerRatings.ContainsKey(p.id))
                         {
                             ladderElo = playerRatings[p.id].LadderElo;
+                        }
+                        else if (savedRatings != null)
+                        {
+                            savedRatings.TryGetValue(p.id, out var saved);
+                            ladderElo = (float?)saved ?? DefaultRating.LadderElo;
                         }
                         else
                         {
