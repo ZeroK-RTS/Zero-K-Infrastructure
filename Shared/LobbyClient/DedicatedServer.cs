@@ -458,6 +458,7 @@ namespace LobbyClient
                             }
 
                             // set victory team for all allied with currently alive
+                            Context.WinningAllyTeams = e.winningAllyTeams;
                             if (e.winningAllyTeams.Length > 0) {
                                 foreach (var ally in e.winningAllyTeams) foreach (var p in Context.ActualPlayers.Where(x => !x.IsSpectator && (x.AllyNumber == ally))) p.IsVictoryTeam = true;
                             } else { // Fallback, shouldn't happen
