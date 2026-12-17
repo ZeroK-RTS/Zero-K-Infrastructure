@@ -224,16 +224,14 @@ namespace ZeroKWeb.Controllers
             var acc = db.Accounts.Single(x => x.AccountID == Global.AccountID);
             if (treaty.CanCancel(acc) && treaty.TreatyState == TreatyState.Proposed) {
 
-                if (treaty.AcceptingFactionGuarantee == acc.FactionID)
+                if (treaty.AcceptingFactionID == acc.FactionID)
                 {
-                    var pom = treaty.AcceptingFactionGuarantee;
+                    var guarantee = treaty.AcceptingFactionGuarantee;
                     treaty.AcceptingFactionGuarantee = treaty.ProposingFactionGuarantee;
-                    treaty.ProposingFactionGuarantee = pom;
+                    treaty.ProposingFactionGuarantee = guarantee;
+                    treaty.FactionByAcceptingFactionID = treaty.FactionByProposingFactionID;
                 }
 
-                treaty.FactionByAcceptingFactionID = treaty.AcceptingFactionID == acc.FactionID
-                                                         ? treaty.FactionByProposingFactionID
-                                                         : treaty.FactionByAcceptingFactionID;
                 treaty.AccountByProposingAccountID = acc;
                 treaty.FactionByProposingFactionID = acc.Faction;
                 treaty.TreatyState = TreatyState.Invalid;
