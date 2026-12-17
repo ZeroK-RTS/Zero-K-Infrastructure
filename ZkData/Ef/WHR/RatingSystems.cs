@@ -37,12 +37,13 @@ namespace Ratings
                         {
                             int battles = 0;
                             data.Database.CommandTimeout = 240;
+                            var now = DateTime.UtcNow;
                             for (int month = 10*12; month > 0; month--)
                             {
-                                DateTime minStartTime = DateTime.Now.AddMonths(-month);
-                                DateTime maxStartTime = DateTime.Now.AddMonths(-month + 1);
+                                DateTime minStartTime = now.AddMonths(-month);
+                                DateTime maxStartTime = month == 1 ? DateTime.UtcNow : now.AddMonths(-month + 1);
                                 foreach (SpringBattle b in data.SpringBattles
-                                        .Where(x => x.StartTime > minStartTime && x.StartTime < maxStartTime)
+                                        .Where(x => x.StartTime >= minStartTime && x.StartTime < maxStartTime)
                                         .Include(x => x.SpringBattlePlayers)
                                         .AsNoTracking()
                                         .OrderBy(x => x.StartTime))
@@ -178,7 +179,9 @@ namespace Ratings
 
         public static int ConvertDateToDays(DateTime date)
         {
-            return (int)(date.ToUniversalTime().Subtract(new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalDays / 1);
+            // Battle start times are UTC, but SQL datetime has no Kind.
+            if (date.Kind == DateTimeKind.Local) date = date.ToUniversalTime();
+            return (int)date.Subtract(new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalDays;
         }
         public static DateTime ConvertDaysToDate(int days)
         {
