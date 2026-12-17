@@ -317,19 +317,28 @@
             </div>
         }
 
-        if (Model.ForumPosts.Any())
+        using (var db = new ZkDataContext())
         {
-            <div id="usr_forumposts" class="fleft border">
-                <h3>@Html.ActionLink("Posted threads", "Index", "Forum", new { User = Model.Name }, null)</h3>
-                <span>@Model.ForumPosts.Count() posts in @Model.ForumThreadsByLastPostAccountID.Count threads</span>
-                <br />
-                @foreach (ForumThread t in Model.ForumPosts.OrderByDescending(x => x.ForumPostID).Select(x => x.ForumThread).Where(x => x != null).Distinct().Take(10))
-                {
-                    <small>@Html.Print(t)</small>
+            var posts = db.ForumPosts.Where(p => p.AuthorAccountID == Model.AccountID);
+            var postCount = posts.Count();
+            if (postCount > 0)
+            {
+                var latest = posts.GroupBy(p => p.ForumThreadID).Select(g => g.Max(p => p.ForumPostID));
+                var recentThreads = posts.Where(p => latest.Contains(p.ForumPostID))
+                    .OrderByDescending(p => p.ForumPostID).Take(10).Select(p => p.ForumThread);
+                <div id="usr_forumposts" class="fleft border">
+                    <h3>@Html.ActionLink("Posted threads", "Index", "Forum", new { User = Model.Name }, null)</h3>
+                    <span>@postCount posts in @latest.Count() threads</span>
                     <br />
-                }
-            </div>
+                    @foreach (ForumThread t in recentThreads)
+                    {
+                        <small>@Html.Print(t)</small>
+                        <br />
+                    }
+                </div>
+            }
         }
+
         if (Model.PollVotes.Any())
         {
             <div class="fleft border">
