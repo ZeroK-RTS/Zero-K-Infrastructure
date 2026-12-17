@@ -921,8 +921,7 @@ namespace ZkLobbyServer
                 foreach (var bat in testedBattles)
                 {
                     if (bat.CanBeAdded(other, allPlayers, ignoreSizeLimit)) bat.AddPlayer(other, allPlayers);
-                    // Ideally this would be DynamicConfig.Instance.Mm1v1MinimumWinChance but idk how to add things to dynamic config.
-                    if (bat.Players.Count == bat.Size && bat.VerifyBalance(DynamicConfig.Instance.MmTeamsMinimumWinChance, DynamicConfig.Instance.MmTeamsMinimumWinChance)) return bat;
+                    if (bat.Players.Count == bat.Size && bat.VerifyBalance(DynamicConfig.Instance.MmTeamsMinimumWinChance, DynamicConfig.Instance.Mm1v1MinimumWinChance)) return bat;
                 }
             return null;
         }
