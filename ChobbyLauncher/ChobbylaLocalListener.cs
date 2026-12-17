@@ -322,17 +322,18 @@ namespace ChobbyLauncher
 
         public async Task Process(DownloadFile args)
         {
+            Download down = null;
             try
             {
                 DownloadType type;
                 if (string.IsNullOrEmpty(args.FileType) || !Enum.TryParse(args.FileType, out type)) type = DownloadType.NOTKNOWN;
-                var down = chobbyla.downloader.GetResource(type, args.Name);
-                ReportDownloadResult(args, down); // executes as async
+                down = chobbyla.downloader.GetResource(type, args.Name);
             }
             catch (Exception ex)
             {
                 Trace.TraceError("Error downloading file {0} : {1}", args?.Name, ex);
             }
+            ReportDownloadResult(args, down); // executes as async
         }
 
         public async Task Process(DownloadImage args)
@@ -553,12 +554,12 @@ namespace ChobbyLauncher
                 {
                     await down.WaitHandle.AsTask(TimeSpan.FromMinutes(30));
                 }
-                await SendCommand(new DownloadFileDone() { Name = args.Name, FileType = args.FileType, IsSuccess = down?.IsComplete == true, IsAborted = down?.IsAborted == true });
             }
             catch (Exception ex)
             {
                 Trace.TraceError("Error processing download result for file {0} : {1}", args.Name, ex);
             }
+            await SendCommand(new DownloadFileDone() { Name = args.Name, FileType = args.FileType, IsSuccess = down?.IsComplete == true, IsAborted = down?.IsAborted == true });
         }
 
         public async Task Process(SteamHostGameRequest args)
