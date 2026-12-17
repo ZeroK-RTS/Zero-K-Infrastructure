@@ -120,12 +120,13 @@ namespace AutoRegistrator
             var prog = new DummyProgress();
 
 
+            var engine = MiscVar.DefaultEngine;
             foreach (var plat in Enum.GetValues(typeof(SpringPaths.PlatformType)).Cast<SpringPaths.PlatformType>())
             {
                 var sp = new SpringPaths(targetFolder, false, false, plat);
                 var dn = new PlasmaDownloader.PlasmaDownloader(null, sp);
 
-                if (!dn.DownloadFile(DownloadType.ENGINE, MiscVar.DefaultEngine, prog).Result) throw new ApplicationException("SteamDepot engine download failed: " + prog.Status);
+                if (!dn.DownloadFile(DownloadType.ENGINE, engine, prog).Result) throw new ApplicationException("SteamDepot engine download failed: " + prog.Status);
             }
 
             downloader.PackageDownloader.DoMasterRefresh();
@@ -162,7 +163,7 @@ namespace AutoRegistrator
            
 
             File.WriteAllText(Path.Combine(paths.WritableDirectory, "steam_chobby.txt"), chobbyName);
-            File.WriteAllText(Path.Combine(paths.WritableDirectory, "steam_engine.txt"), MiscVar.DefaultEngine);
+            File.WriteAllText(Path.Combine(paths.WritableDirectory, "steam_engine.txt"), engine);
             File.WriteAllText(Path.Combine(paths.WritableDirectory, "steam_deletesdp.txt"), "1");
         }
 
