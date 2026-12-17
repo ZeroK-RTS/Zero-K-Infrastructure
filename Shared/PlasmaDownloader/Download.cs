@@ -13,11 +13,11 @@ namespace PlasmaDownloader
 {
     public abstract class Download
     {
-        readonly object finishLock = new object();
+        static readonly object dependencyLock = new object();
         bool? individualComplete;
         Double lastProgress = 0;
         DateTime lastSpeedAsk = DateTime.Now;
-        protected List<Download> neededDownloads = new List<Download>();
+        protected volatile List<Download> neededDownloads = new List<Download>();
         readonly List<Download> parents = new List<Download>();
         public DownloadType TypeOfResource { get; internal set; }
         public DownloadType DownloadType { get; internal set; }
@@ -85,12 +85,13 @@ namespace PlasmaDownloader
         {
             get
             {
-                if (Length > 0 && !NeededDownloads.Any(x => x.Length == 0))
+                var dependencies = NeededDownloads;
+                if (Length > 0 && !dependencies.Any(x => x.Length == 0))
                 {
                     // lengths are known, calculate exact progress
                     var totalLength = Length;
                     var doneLength = (IndividualProgress/100.0*Length);
-                    foreach (var d in NeededDownloads)
+                    foreach (var d in dependencies)
                     {
                         doneLength += (d.TotalProgress/100.0*d.TotalLength);
                         totalLength += d.TotalLength;
@@ -102,7 +103,7 @@ namespace PlasmaDownloader
                     // lengths are not known, weight each download as equal
                     var cnt = 1;
                     var total = IndividualProgress;
-                    foreach (var d in NeededDownloads)
+                    foreach (var d in dependencies)
                     {
                         total += d.TotalProgress;
                         cnt++;
@@ -127,21 +128,27 @@ namespace PlasmaDownloader
 
         protected internal void AddNeededDownload(Download down)
         {
-					if (down != this)
-					{
-						down.parents.Add(this);
-						neededDownloads.Add(down);
-					} else Trace.TraceWarning(string.Format("{0} depends on itself", down.Name));
+            if (down == this)
+            {
+                Trace.TraceWarning("{0} depends on itself", Name);
+                return;
+            }
+
+            lock (dependencyLock)
+            {
+                down.parents.Add(this);
+                // Progress and cancellation can still be reading the previous list.
+                neededDownloads = new List<Download>(neededDownloads) { down };
+            }
         }
 
         protected internal virtual void Finish(bool isComplete)
         {
-            lock (finishLock)
+            lock (dependencyLock)
             {
                 individualComplete = isComplete;
                 if (isComplete) IndividualProgress = 100;
 
-                // todo fix threading this can sometimes fail due to threads
                 if (!neededDownloads.Any(x => x.IsComplete == null))
                 {
                     // no remaining dependencies
