@@ -38,13 +38,15 @@ namespace ZeroKWeb
         
 
 
-        private static List<AwardItem> CalculateAwards(ZkDataContext db)
+        private static List<AwardItem> CalculateAwards(ZkDataContext db, DateTime calculatedAt)
         {
-            var monthStart = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
+            var month = new DateTime(calculatedAt.Year, calculatedAt.Month, 1);
+            var monthStart = month.ToUniversalTime();
+            var nextMonthStart = month.AddMonths(1).ToUniversalTime();
             var validAwards =
                 db.SpringBattles.Where(
                         x =>
-                            (x.StartTime >= monthStart) && (x.HasBots == false) &&
+                            (x.StartTime >= monthStart && x.StartTime < nextMonthStart) && (x.HasBots == false) &&
                             (x.ResourceByMapResourceID.MapSupportLevel >= MapSupportLevel.Supported) && (x.ResourceByMapResourceID.MapIsSpecial == false))
                     .SelectMany(x => x.AccountBattleAwards)
                     .GroupBy(x => x.AwardKey);
@@ -114,8 +116,9 @@ namespace ZeroKWeb
                     var db = new ZkDataContext();
                     db.Database.CommandTimeout = 600;
 
-                    var awardItems = CalculateAwards(db);
-                    return new AwardModel { AwardItems = awardItems };
+                    var model = new AwardModel();
+                    model.AwardItems = CalculateAwards(db, model.CalculatedAt);
+                    return model;
                 }
                 catch (Exception ex)
                 {
@@ -139,6 +142,7 @@ namespace ZeroKWeb
 
         public class AwardModel
         {
+            public DateTime CalculatedAt = DateTime.Now;
             public List<AwardItem> AwardItems = new List<AwardItem>();
         }
 
