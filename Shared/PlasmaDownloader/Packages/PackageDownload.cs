@@ -164,8 +164,14 @@ namespace PlasmaDownloader.Packages
 			{
                 this.paths = downloader.SpringPaths;
 
-                downloader.PackageDownloader.LoadMasterAndVersions()?.Wait();
-			    var entry = downloader.PackageDownloader.FindEntry(Name);
+                // Standalone startup checks the menu and game in sequence. The first check refreshes both repositories.
+                var packages = downloader.PackageDownloader;
+                var entry = rapidHandling == RapidHandling.SdzNameHash ? packages.FindEntry(Name) : null;
+                if (entry == null || !entry.Item1.RefreshedThisSession)
+                {
+                    packages.LoadMasterAndVersions()?.Wait();
+                    entry = packages.FindEntry(Name);
+                }
 			    if (entry == null)
 			    {
 			        Finish(false);

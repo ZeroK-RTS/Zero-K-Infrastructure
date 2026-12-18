@@ -283,6 +283,7 @@ namespace PlasmaDownloader.Packages
 
             public string BaseUrl { get; set; }
             public DateTime LastModified { get; set; }
+            internal bool RefreshedThisSession { get; private set; }
 
             public Dictionary<string, Version> VersionsByInternalName { get { return versionsByInternalName; } }
 
@@ -303,6 +304,7 @@ namespace PlasmaDownloader.Packages
 
                     try
                     {
+                        RefreshedThisSession = false;
                         var file = Utils.DownloadFile(BaseUrl + "/versions.gz", LastModified);
                         if (file.WasModified)
                         {
@@ -324,6 +326,7 @@ namespace PlasmaDownloader.Packages
                                 res.HasChanged = true;
                             }
                         }
+                        RefreshedThisSession = true;
                     }
                     catch (Exception ex)
                     {
