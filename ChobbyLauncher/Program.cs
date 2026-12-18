@@ -104,7 +104,7 @@ namespace ChobbyLauncher
             threadSafeWriter.Flush();
             try
             {
-                File.WriteAllText(Path.Combine(startupPath, "infolog_full.txt"), logStringBuilder.ToString());
+                File.WriteAllText(Path.Combine(startupPath, "infolog_full.txt"), SnapshotLog(threadSafeWriter, logStringBuilder));
             }
             catch (Exception ex)
             {
@@ -147,6 +147,12 @@ namespace ChobbyLauncher
             return true;
         }
 
+        private static string SnapshotLog(TextWriter writer, StringBuilder log)
+        {
+            // Use the same lock as TextWriter.Synchronized for any late output or trace messages.
+            lock (writer) return log.ToString();
+        }
+
         private static void RunWrapper(Chobbyla chobbyla, ulong connectLobbyID, TextWriter logWriter, StringBuilder logSb)
         {
             if (!chobbyla.IsSteamFolder) // not steam, show gui
@@ -172,7 +178,7 @@ namespace ChobbyLauncher
             if (!springRunOk) Trace.TraceWarning("Spring crash detected");
             
             logWriter.Flush();
-            var logStr = logSb.ToString();
+            var logStr = SnapshotLog(logWriter, logSb);
 
             CrashReportHelper.CheckAndReportErrors(logStr, springRunOk, chobbyla.BugReportTitle, chobbyla.BugReportDescription, chobbyla.engine);
         }

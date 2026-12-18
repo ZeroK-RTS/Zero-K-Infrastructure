@@ -234,8 +234,18 @@ namespace ChobbyLauncher
             process.StartInfo.RedirectStandardOutput = true;
             process.StartInfo.RedirectStandardError = true;
 
-            process.OutputDataReceived += (sender, args) => { writer.WriteLine(args.Data); };
-            process.ErrorDataReceived += (sender, args) => { writer.WriteLine(args.Data); };
+            var outputDone = new TaskCompletionSource<bool>();
+            var errorDone = new TaskCompletionSource<bool>();
+            process.OutputDataReceived += (sender, args) =>
+            {
+                if (args.Data == null) outputDone.TrySetResult(true);
+                else writer.WriteLine(args.Data);
+            };
+            process.ErrorDataReceived += (sender, args) =>
+            {
+                if (args.Data == null) errorDone.TrySetResult(true);
+                else writer.WriteLine(args.Data);
+            };
 
             var tcs = new TaskCompletionSource<bool>();
             process.Exited += (sender, args) =>
@@ -253,7 +263,12 @@ namespace ChobbyLauncher
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             
-            return await tcs.Task;
+            var result = await tcs.Task.ConfigureAwait(false);
+            // Exited can precede the last output callbacks. A child may also keep a pipe open.
+            var drained = Task.WhenAll(outputDone.Task, errorDone.Task);
+            if (await Task.WhenAny(drained, Task.Delay(2000)).ConfigureAwait(false) != drained)
+                Trace.TraceWarning("Timed out waiting for the end of Spring output");
+            return result;
         }
 
         private string QueryDefaultEngine()
