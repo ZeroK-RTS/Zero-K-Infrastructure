@@ -584,10 +584,11 @@ namespace PlasmaShared
             try
             {
                 var pi = new ProcessStartInfo(command, args) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, };
-                var p = Process.Start(pi);
-                p.Start();
-                response = p.StandardOutput.ReadToEnd();
-                p.WaitForExit();
+                using (var p = Process.Start(pi))
+                {
+                    response = p.StandardOutput.ReadToEnd();
+                    p.WaitForExit();
+                }
             }
             catch (Exception ex)
             {
