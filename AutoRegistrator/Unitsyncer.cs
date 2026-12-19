@@ -148,7 +148,11 @@ namespace AutoRegistrator
                         return null;
                     }
 
-                    if (e != ReturnValue.Ok) Trace.TraceWarning("UnitSyncer: Resource registering failed: {0}", e);
+                    if (e != ReturnValue.Ok)
+                    {
+                        Trace.TraceWarning("UnitSyncer: Resource registering failed: {0}", e);
+                        return null;
+                    }
                 }
             }
             catch (Exception ex)
