@@ -953,15 +953,15 @@ namespace ZkLobbyServer
                 // nobody invited atm and some in queue
                 {
                     ret.InstantStartQueues = new List<string>();
-                    // iterate each queue to check all possible instant starts
+                    var testPlayers = players.Values.Where(x => x != null && x.Name != name).ToList();
                     foreach (var queue in PossibleQueues)
                     {
-                        // get all currently queued players except for self
-                        var testPlayers = players.Values.Where(x => (x != null) && (x.Name != name)).ToList();
+                        // An instant match requires enough players and at least one other entrant in this queue.
+                        if (testPlayers.Count + 1 < queue.MinSize || !testPlayers.Any(x => x.QueueTypes.Contains(queue))) continue;
+
                         var testSelf = new PlayerEntry(conus.User, new List<MatchMakerSetup.Queue> { queue }, null);
-                        testPlayers.Add(testSelf);
-                        var testBattles = ProposeBattles(testPlayers, false);
-                        ret.InstantStartQueues.AddRange(testBattles.Where(x => x.Players.Contains(testSelf)).Select(x => x.QueueType.Name).Distinct().ToList());
+                        var testBattles = ProposeBattles(testPlayers.Append(testSelf), false);
+                        if (testBattles.Any(x => x.Players.Contains(testSelf))) ret.InstantStartQueues.Add(queue.Name);
                     }
                 }
 
