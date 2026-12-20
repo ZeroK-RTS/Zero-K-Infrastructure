@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using PlasmaShared;
 
 
@@ -18,7 +19,8 @@ namespace ZkData
             win32,
             win64,
             linux32,
-            linux64
+            linux64,
+            macos_arm64
         }
 
         public SpringPaths(string writableFolder, bool useMultipleDataFolders, bool allow64BitWindows, PlatformType? forcePlatform = null)
@@ -30,6 +32,8 @@ namespace ZkData
                 Platform = PlatformType.win32;
                 if (Environment.Is64BitOperatingSystem && allow64BitWindows) Platform = PlatformType.win64;
                 if (Environment.OSVersion.Platform == PlatformID.Unix) Platform = Environment.Is64BitOperatingSystem ? PlatformType.linux64 : PlatformType.linux32;
+                // Mono reports macOS as PlatformID.Unix
+                if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX)) Platform = PlatformType.macos_arm64;
             }
 
             WritableDirectory = writableFolder;
