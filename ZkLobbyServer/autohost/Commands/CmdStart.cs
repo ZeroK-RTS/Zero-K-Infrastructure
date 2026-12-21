@@ -13,6 +13,7 @@ namespace ZkLobbyServer
         public override string Help => "starts the game";
         public override string Shortcut => "start";
         public override AccessType Access => AccessType.NotIngame;
+        public override bool TControlAutohostAsAdmin => true;
 
         public override BattleCommand Create() => new CmdStart();
 

@@ -269,6 +269,7 @@ namespace ZkLobbyServer
             user.SteamID = acc.SteamID?.ToString();
             user.IsAdmin = acc.AdminLevel >= AdminLevel.Moderator;
             user.IsBot = acc.IsBot;
+            user.IsTourneyController = acc.IsTourneyController;
             user.Country = acc.HideCountry ? "??" : acc.Country;
             user.Faction = acc.Faction != null ? acc.Faction.Shortcut : null;
             user.Clan = acc.Clan != null ? acc.Clan.Shortcut : null;

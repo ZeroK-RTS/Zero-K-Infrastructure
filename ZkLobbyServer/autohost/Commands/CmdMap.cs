@@ -14,6 +14,8 @@ namespace ZkLobbyServer
         public override string Shortcut => "map";
         public override AccessType Access => AccessType.NotIngame;
 
+        public override bool TControlAutohostAsAdmin => true;
+
         public override BattleCommand Create() => new CmdMap();
 
         public override string Arm(ServerBattle battle, Say e, string arguments = null)
