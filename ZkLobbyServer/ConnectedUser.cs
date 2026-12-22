@@ -715,6 +715,9 @@ namespace ZkLobbyServer
                 await server.PlanetWarsMatchMaker.OnUserDisconnected(Name);
                 server.ForumListManager.OnUserDisconnected(User.AccountID);
 
+                // a new login attached during the cleanup above, the account stays connected
+                if (Connections.Count > 0) return;
+
                 await server.Broadcast(server.ConnectedUsers.Values.Where(x => x != null && server.CanUserSee(x, this)), new UserDisconnected() { Name = Name, Reason = reason });
 
                 server.RemoveSessionsForAccountID(User.AccountID);
