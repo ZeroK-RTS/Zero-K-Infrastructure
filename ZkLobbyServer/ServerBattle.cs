@@ -654,7 +654,7 @@ namespace ZkLobbyServer
                 Action = async () => { }
             });
 
-            if (await StartVote(selector, options, e, topic, poll))
+            if (await StartVote(selector, options, e, topic, poll, timeout))
             {
                 await RegisterVote(e, 1);
                 return true;
