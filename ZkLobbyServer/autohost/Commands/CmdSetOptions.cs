@@ -14,6 +14,7 @@ namespace ZkLobbyServer
         public override string Help => "<name>=<value>[,<name>=<value>] - applies game options";
         public override string Shortcut => "setoptions";
         public override AccessType Access => AccessType.NotIngameNotAutohost;
+        public override bool TControlAutohostAsAdmin => true;
 
         public override BattleCommand Create() => new CmdSetOptions();
 

@@ -382,6 +382,7 @@ namespace LobbyClient
         public string Faction { get; set; }
         public DateTime? InGameSince { get; set; }
         public bool IsAdmin { get; set; }
+        public bool IsTourneyController { get; set; }
         public bool IsBot { get; set; }
 
         public string LobbyVersion { get; set; }

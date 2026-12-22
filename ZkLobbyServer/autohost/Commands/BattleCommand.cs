@@ -25,6 +25,11 @@ namespace ZkLobbyServer
         public abstract AccessType Access { get; }
 
         /// <summary>
+        ///     Can a tourney-controller run this command on an autohost as if they were an admin?
+        /// </summary>
+        public virtual bool TControlAutohostAsAdmin => false;
+
+        /// <summary>
         ///     Creates instance
         /// </summary>
         /// <returns></returns>
@@ -140,7 +145,9 @@ namespace ZkLobbyServer
             }
 
             var hasAdminRights = user?.IsAdmin == true;
-            var hasElevatedRights = hasAdminRights || userName == battle.FounderName;
+            var hasFounderRights = userName == battle.FounderName;
+            var hasTControlInAutohostRights = (battle.IsAutohost && TControlAutohostAsAdmin && (user?.IsTourneyController == true));
+            var hasElevatedRights = hasAdminRights || hasFounderRights || hasTControlInAutohostRights;
 
             var s = battle.spring;
             bool isSpectator = IsSpectator(battle, userName, ubs);
@@ -188,7 +195,7 @@ namespace ZkLobbyServer
             
             if (Access == AccessType.Anywhere) return defPerm;
 
-            if ((Access == AccessType.NotIngameNotAutohost || Access == AccessType.IngameNotAutohost) && battle.IsAutohost && !hasAdminRights)
+            if ((Access == AccessType.NotIngameNotAutohost || Access == AccessType.IngameNotAutohost) && battle.IsAutohost && !hasAdminRights && !hasTControlInAutohostRights)
             {
                 reason = "This command cannot be used on autohosts, either ask a moderator to change the settings or create your own host.";
                 return RunPermission.None;
