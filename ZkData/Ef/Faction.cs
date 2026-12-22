@@ -154,13 +154,14 @@ namespace ZkData
         {
             var energy = EnergyProducedLastTurn;
             var structs = Planets.SelectMany(x => x.PlanetStructures).ToList();
-            var demand = structs.Sum(x => (double?)(x.StructureType.UpkeepEnergy ?? 0)) ?? 0;
+            var demand = structs.Where(x => x.EnergyPriority > EnergyPriority.PowerOff).Sum(x => x.StructureType.UpkeepEnergy ?? 0);
 
             if (energy >= demand)
             {
-                foreach (var s in structs.Where(x=>x.EnergyPriority > EnergyPriority.PowerOff))
+                foreach (var s in structs)
                 {
-                    s.PoweredTick(turn);
+                    if (s.EnergyPriority > EnergyPriority.PowerOff) s.PoweredTick(turn);
+                    else s.UnpoweredTick(turn);
                 }
             }
             else
