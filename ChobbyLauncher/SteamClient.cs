@@ -34,9 +34,12 @@ namespace ChobbyLauncher
 
         private ConcurrentDictionary<ulong, SteamP2PPortProxy> p2pProxies = new ConcurrentDictionary<ulong, SteamP2PPortProxy>();
 
+        private readonly object timerLock = new object();
         private bool isDisposed;
+        private bool steamDisabled;
 
         private Callback<GameLobbyJoinRequested_t> lobbyJoinRequestCallback;
+        private CallResult<LobbyCreated_t> lobbyCreatedCallback;
         private Callback<P2PSessionRequest_t> newConnectionCallback;
         private Callback<GameOverlayActivated_t> overlayActivatedCallback;
 
@@ -66,13 +69,25 @@ namespace ChobbyLauncher
         
         public void Dispose()
         {
+            Timer timerToDispose;
+            bool wasOnline;
+            lock (timerLock)
+            {
+                if (isDisposed) return;
+                isDisposed = true;
+                timerToDispose = timer;
+                timer = null;
+                wasOnline = IsOnline;
+                IsOnline = false;
+                lobbyCreatedCallback = null;
+            }
+
             try
             {
-                isDisposed = true;
                 DisposeExistingProxies();
-                timer?.Stop();
-                timer?.Dispose();
-                if (IsOnline) SteamAPI.Shutdown();
+                timerToDispose?.Stop();
+                timerToDispose?.Dispose();
+                if (wasOnline) SteamAPI.Shutdown();
             }
             catch (Exception ex)
             {
@@ -83,10 +98,14 @@ namespace ChobbyLauncher
         public void ConnectToSteam()
         {
             TimerOnElapsed(this);
-            timer = new Timer(100);
-            timer.AutoReset = false;
-            timer.Elapsed += (sender, args) => TimerOnElapsed(this);
-            timer.Start();
+            lock (timerLock)
+            {
+                if (isDisposed || steamDisabled || timer != null) return;
+                timer = new Timer(100);
+                timer.AutoReset = false;
+                timer.Elapsed += (sender, args) => TimerOnElapsed(this);
+                timer.Start();
+            }
         }
 
 
@@ -266,9 +285,9 @@ namespace ChobbyLauncher
         {
             if (IsOnline)
             {
-                var onLobbyCreated = new CallResult<LobbyCreated_t>();
+                lobbyCreatedCallback = new CallResult<LobbyCreated_t>();
                 var callID = SteamMatchmaking.CreateLobby(ELobbyType.k_ELobbyTypeFriendsOnly, 16);
-                onLobbyCreated.Set(callID,
+                lobbyCreatedCallback.Set(callID,
                     (t, failure) =>
                     {
                         if (!failure && (t.m_eResult == EResult.k_EResultOK)) onCreated?.Invoke(t.m_ulSteamIDLobby);
@@ -424,8 +443,11 @@ namespace ChobbyLauncher
         {
             try
             {
-                if (isDisposed) return;
-                timer?.Stop();
+                lock (timerLock)
+                {
+                    if (isDisposed || steamDisabled) return;
+                    timer?.Stop();
+                }
                 if (tickCounter % 50 == 0)
                     if (!IsOnline)
                         if (SteamAPI.Init() && SteamAPI.IsSteamRunning())
@@ -466,8 +488,16 @@ namespace ChobbyLauncher
             }
             catch (DllNotFoundException ex)
             {
-                Trace.TraceWarning("Error initializing steam, disabling susbystem: {0} library not found", ex.Message);
-                if (timer != null) timer.Dispose();
+                Trace.TraceWarning("Error initializing steam, disabling subsystem: {0} library not found", ex.Message);
+                Timer timerToDispose;
+                lock (timerLock)
+                {
+                    steamDisabled = true;
+                    timerToDispose = timer;
+                    timer = null;
+                }
+                timerToDispose?.Stop();
+                timerToDispose?.Dispose();
             }
             catch (Exception ex)
             {
@@ -476,7 +506,10 @@ namespace ChobbyLauncher
             finally
             {
                 tickCounter++;
-                if (!isDisposed) timer?.Start();
+                lock (timerLock)
+                {
+                    if (!isDisposed && !steamDisabled) timer?.Start();
+                }
             }
         }
     }
