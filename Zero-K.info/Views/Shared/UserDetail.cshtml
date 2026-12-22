@@ -1,6 +1,7 @@
 @using ZeroKWeb
 @using ZkData
 @using PlasmaShared
+@using System.Data.Entity
 @model ZkData.Account
 @{
     if (!Model.IsDeleted) { Page.Title = Model.Name + " user page"; }
@@ -300,16 +301,19 @@
         </div>
 
 
-        if (Model.SpringBattlePlayers.Any())
+        var battles = new ZkDataContext().SpringBattlePlayers.Where(x => x.AccountID == Model.AccountID);
+        var played = battles.Count(x => !x.IsSpectator);
+        var watched = battles.Count(x => x.IsSpectator);
+        if (played + watched > 0)
         {
             <div id="usr_recentbattles" class="fleft border">
                 <h3>@Html.ActionLink("Last battles", "Index", "Battles", new { UserId = Model.AccountID }, null)</h3>
                 <span>
-                    @Model.SpringBattlePlayers.Count(x => !x.IsSpectator) played, @Model.SpringBattlePlayers.Count(x => x.IsSpectator)
+                    @played played, @watched
                     watched, @Model.MissionRunCount missions
                 </span>
                 <br />
-                @foreach (SpringBattlePlayer b in Model.SpringBattlePlayers.Where(x => !x.IsSpectator).OrderByDescending(x => x.SpringBattleID).Take(10))
+                @foreach (SpringBattlePlayer b in battles.Where(x => !x.IsSpectator).OrderByDescending(x => x.SpringBattleID).Take(10).Include(x => x.SpringBattle.ResourceByMapResourceID))
                 {
                     <small>@Html.PrintBattle(b)</small>
                     <br />
