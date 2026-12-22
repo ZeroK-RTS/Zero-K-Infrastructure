@@ -223,7 +223,7 @@ namespace Ratings
             List<float> ap = helperLists[2];
             for (int i = n - 2; i >= 0; i--)
             {
-                ap[i] = hessian_diagonal[i] / dp[i + 1];
+                ap[i] = hessian_subdiagonal[i] / dp[i + 1];
                 dp[i] = hessian_diagonal[i] - ap[i] * bp[i + 1];
                 bp[i] = i > 0 ? hessian_subdiagonal[i - 1] : 0;
             }
