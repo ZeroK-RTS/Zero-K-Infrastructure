@@ -120,7 +120,8 @@ namespace AutoRegistrator
             var prog = new DummyProgress();
 
 
-            foreach (var plat in Enum.GetValues(typeof(SpringPaths.PlatformType)).Cast<SpringPaths.PlatformType>())
+            // zero-k.info does not host macOS engines yet, and a missing engine fails the whole Steam build
+            foreach (var plat in Enum.GetValues(typeof(SpringPaths.PlatformType)).Cast<SpringPaths.PlatformType>().Where(x => x != SpringPaths.PlatformType.macos_arm64))
             {
                 var sp = new SpringPaths(targetFolder, false, false, plat);
                 var dn = new PlasmaDownloader.PlasmaDownloader(null, sp);
