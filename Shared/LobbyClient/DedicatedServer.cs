@@ -177,11 +177,23 @@ namespace LobbyClient
 
                 scriptPath = Utils.MakePath(paths.WritableDirectory, "script_" + startContext.FounderName + ".txt").Replace('\\', '/');
 
-                var script = ScriptGenerator.GenerateHostScript(Context, talker.LoopbackPort);
-                timer.Start();
-
-                StartDedicated(script);
-                return script;
+                try
+                {
+                    var script = ScriptGenerator.GenerateHostScript(Context, talker.LoopbackPort);
+                    timer.Start();
+                    StartDedicated(script);
+                    return script;
+                }
+                catch
+                {
+                    if (!IsRunning)
+                    {
+                        timer.Stop();
+                        talker?.Dispose();
+                        talker = null;
+                    }
+                    throw;
+                }
             }
             else Trace.TraceError("Dedicated server already running");
             return null;
@@ -270,6 +282,7 @@ namespace LobbyClient
         {
             try
             {
+                timer.Stop();
                 Context.IsCrash = (process.ExitCode != 0) && !Context.WasKilled;
                 process.UnsubscribeEvents(this);
                 try
@@ -486,6 +499,7 @@ namespace LobbyClient
                         break;
 
                     case Talker.SpringEventType.SERVER_STARTPLAYING:
+                        timer.Stop();
                         Context.ReplayName = e.ReplayFileName;
                         Context.EngineBattleID = e.GameID;
                         Context.IngameStartTime = DateTime.UtcNow;
