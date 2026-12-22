@@ -1,0 +1,21 @@
+diff --git a/includes/Engines/LuaStandalone/LuaStandaloneInterpreter.php b/includes/Engines/LuaStandalone/LuaStandaloneInterpreter.php
+index b0f5f74..67db5a2 100644
+--- a/includes/Engines/LuaStandalone/LuaStandaloneInterpreter.php
++++ b/includes/Engines/LuaStandalone/LuaStandaloneInterpreter.php
+@@ -132,9 +132,13 @@ class LuaStandaloneInterpreter extends LuaInterpreter {
+ 				$cmd );
+ 		}
+ 
+-		if ( php_uname( 's' ) == 'Windows NT' ) {
+-			$cmd = '"' . $cmd . '"';
+-		}
++		// ZERO-K LOCAL PATCH (2026-12-10): the extra outer quotes below break
++		// proc_open() on Windows with PHP 8.x ("'""C:\...' is not recognized").
++		// Verified with PHP 8.3.37 and 8.5.13: the unwrapped command works.
++		// Re-apply this patch when updating Scribunto.
++		// if ( php_uname( 's' ) == 'Windows NT' ) {
++		// 	$cmd = '"' . $cmd . '"';
++		// }
+ 
+ 		$this->logger->debug( __METHOD__ . ": creating interpreter: $cmd" );
+ 
