@@ -472,6 +472,14 @@ namespace ZeroKWeb.Controllers
                             var contentFile = resource?.ResourceContentFiles.FirstOrDefault(
                                 x => string.Equals(x.FileName, file.FileName, StringComparison.OrdinalIgnoreCase));
 
+                            // the same archive uploaded under another file name: use the row with the same content
+                            if (contentFile == null && resource != null)
+                            {
+                                string md5;
+                                using (var stream = System.IO.File.OpenRead(tmp)) md5 = Hash.HashStream(stream).ToString();
+                                contentFile = resource.ResourceContentFiles.FirstOrDefault(x => x.Md5 == md5);
+                            }
+
                             // copy to content/. Prefer the DB row's canonical FileName so File.Exists
                             // (case-sensitive on Linux) lines up with what BuildLinks probes — see #3057
                             var destName = contentFile?.FileName ?? file.FileName;
