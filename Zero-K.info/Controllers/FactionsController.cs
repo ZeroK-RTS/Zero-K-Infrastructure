@@ -39,10 +39,10 @@ namespace ZeroKWeb.Controllers
         public static Faction PerformLeaveFaction(int accountID, bool keepClan = false, ZkDataContext db = null)
         {
             if (db == null) db = new ZkDataContext();
-            Account acc = db.Accounts.Single(x => x.AccountID == Global.AccountID);
+            Account acc = db.Accounts.Find(accountID);
             Faction faction = acc.Faction;
 
-            if (!keepClan && acc.Clan != null) ClansController.PerformLeaveClan(Global.AccountID);
+            if (!keepClan && acc.Clan != null) ClansController.PerformLeaveClan(accountID);
             db.AccountRoles.DeleteAllOnSubmit(acc.AccountRolesByAccountID.Where(x => !keepClan || x.ClanID == null).ToList());
             acc.ResetQuotas();
 
@@ -58,13 +58,15 @@ namespace ZeroKWeb.Controllers
 
 
             db.Events.InsertOnSubmit(PlanetwarsEventCreator.CreateEvent("{0} leaves faction {1}", acc, acc.Faction));
+            // A clan move saves the new factions together and publishes them after the move.
+            if (keepClan) return faction;
             db.SaveChanges();
             PlanetWarsTurnHandler.SetPlanetOwners(new PlanetwarsEventCreator(), db);
 
 
             using (var db2 = new ZkDataContext())
             {
-                Account acc2 = db2.Accounts.Single(x => x.AccountID == Global.AccountID);
+                Account acc2 = db2.Accounts.Single(x => x.AccountID == accountID);
                 acc2.FactionID = null;
                 db2.SaveChanges();
 
