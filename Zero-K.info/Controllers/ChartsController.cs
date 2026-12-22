@@ -15,6 +15,7 @@ namespace ZeroKWeb.Controllers
     {
         string Name { get; }
         string Title { get; }
+        DateTime? MaxCompleteDate { get; }
         IList<GraphPoint> GetDailyValues(DateTime fromTime, DateTime toTime);
     }
 
@@ -46,6 +47,8 @@ namespace ZeroKWeb.Controllers
 
     public class Retention : IGraphDataProvider
     {
+        public DateTime? MaxCompleteDate => null;
+
         public IList<GraphPoint> GetDailyValues(DateTime fromTime, DateTime toTime)
         {
             var db = new ZkDataContext();
@@ -77,6 +80,8 @@ namespace ZeroKWeb.Controllers
 
     public class Leaving : IGraphDataProvider
     {
+        public DateTime? MaxCompleteDate => null;
+
         public IList<GraphPoint> GetDailyValues(DateTime fromTime, DateTime toTime)
         {
             var db = new ZkDataContext();
@@ -109,6 +114,8 @@ namespace ZeroKWeb.Controllers
     public class RetentionLimit : IGraphDataProvider
     {
         private int limitDays;
+
+        public DateTime? MaxCompleteDate => null;
 
         public RetentionLimit(int limitDays)
         {
@@ -145,8 +152,76 @@ namespace ZeroKWeb.Controllers
     }
 
 
+    public class FixedWindowRetentionLimit : IGraphDataProvider
+    {
+        private readonly int limitDays;
+        private readonly int windowDays;
+
+        public FixedWindowRetentionLimit(int limitDays, int windowDays = 30)
+        {
+            this.limitDays = limitDays;
+            this.windowDays = windowDays;
+        }
+
+        public DateTime? MaxCompleteDate => DateTime.UtcNow.Date.AddDays(-(limitDays + windowDays + 1));
+
+        public IList<GraphPoint> GetDailyValues(DateTime fromTime, DateTime toTime)
+        {
+            var maxDate = MaxCompleteDate.Value;
+            var effectiveTo = toTime.Date < maxDate ? toTime.Date : maxDate;
+            if (effectiveTo < fromTime.Date) return new List<GraphPoint>();
+
+            var rangeStart = fromTime.Date;
+            var rangeEnd = effectiveTo.AddDays(1);
+            var windowMinStart = rangeStart.AddDays(limitDays);
+            var windowMaxStart = rangeEnd.AddDays(limitDays + windowDays);
+
+            using (var db = new ZkDataContext())
+            {
+                db.Database.CommandTimeout = 600;
+
+                var nonSpecBattles = from sbp in db.SpringBattlePlayers
+                                     where !sbp.IsSpectator
+                                     join sb in db.SpringBattles on sbp.SpringBattleID equals sb.SpringBattleID
+                                     select new { sbp.AccountID, sb.StartTime };
+
+                var selected = nonSpecBattles
+                    .GroupBy(x => x.AccountID)
+                    .Select(g => new { AccountID = g.Key, FirstBattle = g.Min(y => y.StartTime) })
+                    .Where(x => x.FirstBattle >= rangeStart && x.FirstBattle < rangeEnd)
+                    .Select(c => new
+                    {
+                        c.FirstBattle,
+                        Retained = nonSpecBattles.Any(b =>
+                            b.AccountID == c.AccountID
+                            && b.StartTime >= windowMinStart
+                            && b.StartTime <= windowMaxStart
+                            && b.StartTime >= DbFunctions.AddDays(c.FirstBattle, limitDays)
+                            && b.StartTime <= DbFunctions.AddDays(c.FirstBattle, limitDays + windowDays))
+                    })
+                    .ToList();
+
+                return selected
+                    .GroupBy(acc => acc.FirstBattle.Date)
+                    .OrderBy(grp => grp.Key)
+                    .Select(grp => new GraphPoint()
+                    {
+                        Day = grp.Key,
+                        Value = 100.0 * grp.Count(x => x.Retained) / grp.Count()
+                    })
+                    .ToList();
+            }
+        }
+
+        public string Name => "retention_fixed_" + limitDays;
+        public string Title => $"new player retention {limitDays} days (%, fixed {windowDays}d window)";
+    }
+
+
     public class DailyUnique : IGraphDataProvider
     {
+        public DateTime? MaxCompleteDate => null;
+
         public IList<GraphPoint> GetDailyValues(DateTime fromTime, DateTime toTime)
         {
             var db = new ZkDataContext();
@@ -173,6 +248,8 @@ namespace ZeroKWeb.Controllers
 
     public class DailyUniqueSpec : IGraphDataProvider
     {
+        public DateTime? MaxCompleteDate => null;
+
         public IList<GraphPoint> GetDailyValues(DateTime fromTime, DateTime toTime)
         {
             var db = new ZkDataContext();
@@ -199,6 +276,8 @@ namespace ZeroKWeb.Controllers
 
     public class DailyAvgMatchmakerMinutes : IGraphDataProvider
     {
+        public DateTime? MaxCompleteDate => null;
+
         public IList<GraphPoint> GetDailyValues(DateTime fromTime, DateTime toTime)
         {
             var db = new ZkDataContext();
@@ -221,6 +300,8 @@ namespace ZeroKWeb.Controllers
 
     public class DailyAvgMinutes : IGraphDataProvider
     {
+        public DateTime? MaxCompleteDate => null;
+
         public IList<GraphPoint> GetDailyValues(DateTime fromTime, DateTime toTime)
         {
             var db = new ZkDataContext();
@@ -243,6 +324,8 @@ namespace ZeroKWeb.Controllers
 
     public class AverageGameSize : IGraphDataProvider
     {
+        public DateTime? MaxCompleteDate => null;
+
         public IList<GraphPoint> GetDailyValues(DateTime fromTime, DateTime toTime)
         {
             var db = new ZkDataContext();
@@ -265,6 +348,8 @@ namespace ZeroKWeb.Controllers
 
     public class DailyNew : IGraphDataProvider
     {
+        public DateTime? MaxCompleteDate => null;
+
         public IList<GraphPoint> GetDailyValues(DateTime fromTime, DateTime toTime)
         {
             var db = new ZkDataContext();
@@ -288,11 +373,68 @@ namespace ZeroKWeb.Controllers
         public string Title => "daily first-time players";
     }
 
+    public class MpConversion : IGraphDataProvider
+    {
+        private readonly int windowDays;
+
+        public MpConversion(int windowDays = 30)
+        {
+            this.windowDays = windowDays;
+        }
+
+        public DateTime? MaxCompleteDate => DateTime.UtcNow.Date.AddDays(-(windowDays + 1));
+
+        public IList<GraphPoint> GetDailyValues(DateTime fromTime, DateTime toTime)
+        {
+            var maxDate = MaxCompleteDate.Value;
+            var effectiveTo = toTime.Date < maxDate ? toTime.Date : maxDate;
+            if (effectiveTo < fromTime.Date) return new List<GraphPoint>();
+
+            var rangeStart = fromTime.Date;
+            var rangeEnd = effectiveTo.AddDays(1);
+            var battleMinStart = rangeStart.AddDays(-1); // tolerate slight clock skew between Springie and ZkLobbyServer
+            var battleMaxStart = rangeEnd.AddDays(windowDays);
+
+            using (var db = new ZkDataContext())
+            {
+                db.Database.CommandTimeout = 600;
+
+                var selected = db.Accounts
+                    .Where(a => !a.IsBot && !a.IsDeleted && a.FirstLogin >= rangeStart && a.FirstLogin < rangeEnd)
+                    .Select(a => new
+                    {
+                        a.FirstLogin,
+                        Converted = a.SpringBattlePlayers.Any(sbp =>
+                            !sbp.IsSpectator
+                            && sbp.SpringBattle.StartTime >= battleMinStart
+                            && sbp.SpringBattle.StartTime <= battleMaxStart
+                            && sbp.SpringBattle.StartTime <= DbFunctions.AddDays(a.FirstLogin, windowDays))
+                    })
+                    .ToList();
+
+                return selected
+                    .GroupBy(acc => acc.FirstLogin.Date)
+                    .OrderBy(grp => grp.Key)
+                    .Select(grp => new GraphPoint()
+                    {
+                        Day = grp.Key,
+                        Value = 100.0 * grp.Count(x => x.Converted) / grp.Count()
+                    })
+                    .ToList();
+            }
+        }
+
+        public string Name => "mp_conversion_" + windowDays;
+        public string Title => $"new account conversion to MP within {windowDays} days (%)";
+    }
+
     public class RatingHistory : IGraphDataProvider
     {
         public readonly int AccountID;
         public readonly RatingCategory Category;
         public readonly string AccountName;
+
+        public DateTime? MaxCompleteDate => null;
 
         public RatingHistory(int accountID, RatingCategory category)
         {
@@ -336,16 +478,50 @@ namespace ZeroKWeb.Controllers
 
             foreach (var prov in providers)
             {
-                var data = MemCache.GetCached($"chart_{prov.Title}_{from}_{to}", () => GraphPoint.FillHoles(prov.GetDailyValues(from, to), from, to).ToList(), 3600 * 24);
+                var effectiveTo = (prov.MaxCompleteDate.HasValue && prov.MaxCompleteDate.Value < to)
+                    ? prov.MaxCompleteDate.Value
+                    : to;
 
+                List<GraphPoint> data;
+                if (effectiveTo < from)
+                {
+                    data = new List<GraphPoint>();
+                }
+                else
+                {
+                    data = MemCache.GetCached(
+                        $"chart_{prov.Title}_{from}_{effectiveTo}",
+                        () => GraphPoint.FillHoles(prov.GetDailyValues(from, effectiveTo), from, effectiveTo).ToList(),
+                        3600 * 24);
+                }
 
-                if (grouping > 1)
-                    data =
-                        data.GroupBy(x => (int)x.Day.Subtract(from).TotalDays / grouping)
+                if (prov.MaxCompleteDate.HasValue)
+                {
+                    if (grouping > 1 && data.Count > 0)
+                    {
+                        var groups = data
+                            .GroupBy(x => (int)x.Day.Subtract(from).TotalDays / grouping)
+                            .ToList();
+                        if (groups.Count > 1 && groups[groups.Count - 1].Count() < grouping)
+                        {
+                            groups.RemoveAt(groups.Count - 1);
+                        }
+                        data = groups
                             .Select(x => new GraphPoint() { Day = x.First().Day, Value = x.Average(y => y.Value) })
                             .ToList();
+                    }
+                }
+                else
+                {
+                    if (grouping > 1)
+                        data =
+                            data.GroupBy(x => (int)x.Day.Subtract(from).TotalDays / grouping)
+                                .Select(x => new GraphPoint() { Day = x.First().Day, Value = x.Average(y => y.Value) })
+                                .ToList();
 
-                if (data.Count > 0) data.RemoveAt(data.Count - 1);
+                    if (data.Count > 0) data = data.Take(data.Count - 1).ToList();
+                }
+
                 series.Add(new GraphSeries() { Title = prov.Title, Data = data });
             }
 
@@ -353,10 +529,14 @@ namespace ZeroKWeb.Controllers
             if (model.Normalize)
                 foreach (var s in series)
                 {
+                    if (s.Data.Count == 0) continue;
                     var min = s.Data.Min(x => x.Value);
                     var max = s.Data.Max(x => x.Value);
+                    var span = max - min;
 
-                    foreach (var d in s.Data) d.Value = 100.0 * (d.Value - min) / (max - min);
+                    s.Data = s.Data
+                        .Select(d => new GraphPoint() { Day = d.Day, Value = span > 0 ? 100.0 * (d.Value - min) / span : 0 })
+                        .ToList();
                 }
 
             model.GraphingData = series;
@@ -382,6 +562,11 @@ namespace ZeroKWeb.Controllers
                     new RetentionLimit(3),
                     new RetentionLimit(7),
                     new RetentionLimit(30),
+                    new FixedWindowRetentionLimit(1),
+                    new FixedWindowRetentionLimit(3),
+                    new FixedWindowRetentionLimit(7),
+                    new FixedWindowRetentionLimit(30),
+                    new MpConversion(30),
                     new DailyAvgMinutes(),
                     new DailyAvgMatchmakerMinutes(),
                     new AverageGameSize(),
