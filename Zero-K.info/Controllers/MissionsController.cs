@@ -44,7 +44,7 @@ namespace ZeroKWeb.Controllers
         {
             var db = new ZkDataContext();
             var mission = db.Missions.Single(x => x.MissionID == id);
-            mission.ForumThread.UpdateLastRead(Global.AccountID, false);
+            mission.ForumThread.UpdateLastRead(db, Global.AccountID, false);
             db.SaveChanges();
 
             return View("Detail",

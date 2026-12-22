@@ -360,7 +360,7 @@ namespace ZeroKWeb.Controllers
             Planet planet = db.Planets.Single(x => x.PlanetID == id);
             if (planet.ForumThread != null)
             {
-                planet.ForumThread.UpdateLastRead(Global.AccountID, false);
+                planet.ForumThread.UpdateLastRead(db, Global.AccountID, false);
                 db.SaveChanges();
             }
             return View(planet);

@@ -67,7 +67,7 @@ namespace ZeroKWeb.Controllers
             {
                 if (clan.ForumThread != null)
                 {
-                    clan.ForumThread.UpdateLastRead(Global.AccountID, false);
+                    clan.ForumThread.UpdateLastRead(db, Global.AccountID, false);
                     db.SaveChanges();
                 }
             }

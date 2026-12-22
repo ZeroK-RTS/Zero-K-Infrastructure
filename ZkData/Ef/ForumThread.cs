@@ -61,7 +61,7 @@ namespace ZkData
         [InverseProperty("ForumThread")]
         public virtual ICollection<GameMode> GameMode { get; set; } = new List<GameMode>();
 
-        public int UpdateLastRead(int accountID, bool isPost, DateTime? time = null)
+        public int UpdateLastRead(ZkDataContext db, int accountID, bool isPost, DateTime? time = null)
         {
             int unreadPostID = 0;
             ViewCount++;
@@ -69,16 +69,19 @@ namespace ZkData
             {
                 if (time == null) time = DateTime.UtcNow;
 
-                var lastRead = ForumThreadLastReads.SingleOrDefault(x => x.AccountID == accountID);
+                // ask for this reader's mark and one post ID; the thread's own collections would load every mark and post
+                var threadID = ForumThreadID;
+                var lastRead = db.ForumThreadLastReads.Find(threadID, accountID);
                 if (lastRead == null)
                 {
-                    lastRead = new ForumThreadLastRead() { AccountID = accountID };
-                    ForumThreadLastReads.Add(lastRead);
+                    lastRead = new ForumThreadLastRead() { AccountID = accountID, ForumThread = this };
+                    db.ForumThreadLastReads.Add(lastRead);
                 }
 
-                var firstUnreadPost = ForumPosts.FirstOrDefault(x => x.Created > (lastRead.LastRead ?? DateTime.MinValue));
-                if (firstUnreadPost != null) unreadPostID = firstUnreadPost.ForumPostID;
-                else unreadPostID = ForumPosts.OrderByDescending(x => x.ForumPostID).Select(x => x.ForumPostID).FirstOrDefault();
+                var since = lastRead.LastRead;
+                var posts = db.ForumPosts.Where(x => x.ForumThreadID == threadID);
+                unreadPostID = posts.Where(x => since == null || x.Created > since).OrderBy(x => x.ForumPostID).Select(x => x.ForumPostID).FirstOrDefault();
+                if (unreadPostID == 0) unreadPostID = posts.OrderByDescending(x => x.ForumPostID).Select(x => x.ForumPostID).FirstOrDefault();
 
                 lastRead.LastRead = time;
                 if (isPost) lastRead.LastPosted = time;

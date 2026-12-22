@@ -25,7 +25,7 @@ namespace ZeroKWeb.Controllers
 
             if (bat.ForumThread != null)
             {
-                bat.ForumThread.UpdateLastRead(Global.AccountID, false);
+                bat.ForumThread.UpdateLastRead(db, Global.AccountID, false);
                 db.SaveChanges();
             }
 
