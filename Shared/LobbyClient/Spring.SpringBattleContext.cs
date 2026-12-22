@@ -17,6 +17,7 @@ namespace LobbyClient
         public string EngineVersion;
 
         public bool GameEndedOk;
+        public byte[] WinningAllyTeams = new byte[0];
         public DateTime? IngameStartTime;
 
         public string IpAddress;

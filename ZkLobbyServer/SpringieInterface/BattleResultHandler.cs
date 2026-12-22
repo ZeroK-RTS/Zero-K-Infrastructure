@@ -238,8 +238,9 @@ namespace ZeroKWeb.SpringieInterface
             }
 
             // store bots
-            var victoryAllyID = result.ActualPlayers.Where(x => x.IsVictoryTeam).Select(x => (int?)x.AllyNumber).FirstOrDefault() ?? -1;
-            if (victoryAllyID == -1) victoryAllyID = (result.ActualPlayers.Min(x => (int?)x.AllyNumber)??-1) + 1; // no player won, its likely to be next lowes team (stupid hack needed)
+            var winners = result.WinningAllyTeams.Length > 0
+                ? result.WinningAllyTeams.Select(x => (int)x)
+                : result.ActualPlayers.Where(x => !x.IsSpectator && x.IsVictoryTeam).Select(x => x.AllyNumber);
             foreach (var bot in result.LobbyStartContext.Bots)
             {
                 sb.SpringBattleBots.Add(new SpringBattleBot()
@@ -247,7 +248,7 @@ namespace ZeroKWeb.SpringieInterface
                     AllyNumber = bot.AllyID,
                     BotAI = bot.BotAI,
                     BotName = bot.BotName,
-                    IsInVictoryTeam = bot.AllyID == victoryAllyID
+                    IsInVictoryTeam = winners.Contains(bot.AllyID)
                 });
             }
 
