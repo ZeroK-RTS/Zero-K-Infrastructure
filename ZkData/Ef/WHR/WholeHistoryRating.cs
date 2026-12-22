@@ -98,7 +98,9 @@ namespace Ratings
 
         public PlayerDay GetInternalRating(int accountID, DateTime time)
         {
-            return players[accountID].days.Find(x=> x.day == RatingSystems.ConvertDateToDays(time));
+            if (!players.TryGetValue(accountID, out var player)) return null;
+            int day = RatingSystems.ConvertDateToDays(time);
+            return player.days.Find(x => x.day == day);
         }
 
         public Dictionary<DateTime, float> GetPlayerRatingHistory(int AccountID)
