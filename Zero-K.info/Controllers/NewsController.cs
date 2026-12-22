@@ -65,7 +65,7 @@ namespace ZeroKWeb.Controllers
 				}
 
                 news.HeadlineUntil = nn.HeadlineUntil;
-                string postText = news.Text;
+                ForumPost post;
 
                 if (nn.NewsID == 0)
                 {
@@ -78,26 +78,29 @@ namespace ZeroKWeb.Controllers
                                  };
 
                     
-                    thread.ForumPosts.Add(new ForumPost() { Created = news.Created, Text = postText, AuthorAccountID = news.AuthorAccountID });
+                    post = new ForumPost { Created = news.Created, Text = news.Text, AuthorAccountID = news.AuthorAccountID };
+                    thread.ForumPosts.Add(post);
                     db.ForumThreads.InsertOnSubmit(thread);
                     db.SaveChanges();
                     news.ForumThreadID = thread.ForumThreadID;
                     db.News.InsertOnSubmit(news);
+                    if (im != null) db.SaveChanges(); // The image URL needs the new ID.
                 }
                 else
                 {
-                    nn.ForumThread.Title = nn.Title;
+                    news.ForumThread.Title = news.Title;
+                    // Only the opening post was created with the thread. Leave replies alone if it was removed.
+                    post = db.ForumPosts.Where(p => p.ForumThreadID == news.ForumThreadID && p.Created == news.ForumThread.Created)
+                        .OrderBy(p => p.ForumPostID).FirstOrDefault();
                 }
-			    db.SaveChanges();
 
-			    // add image to the start of the forum post we made
-                // do it down here so it gets the correct news ID
-                if (!String.IsNullOrWhiteSpace(news.ImageRelativeUrl) && news.ForumThread != null)
+                if (post != null)
                 {
-                    postText = "[img]" + GlobalConst.BaseSiteUrl + news.ImageRelativeUrl + "[/img]" + Environment.NewLine + postText;
-                    news.ForumThread.ForumPosts.ElementAt(0).Text = postText;
-                    db.SaveChanges();
+                    post.Text = news.Text;
+                    if (!String.IsNullOrWhiteSpace(news.ImageRelativeUrl))
+                        post.Text = "[img]" + GlobalConst.BaseSiteUrl + news.ImageRelativeUrl + "[/img]" + Environment.NewLine + post.Text;
                 }
+                db.SaveChanges();
 
 				if (im != null)
 				{
