@@ -40,7 +40,7 @@ namespace ZeroKWeb.Controllers
             if (planet != null)
             {
                 var battle = Global.Server.GetPlanetBattles(planet).OrderByDescending(x => x.Users.Count).FirstOrDefault();
-                if (battle != null) Global.Server.ConnectedUsers.Get(Global.Account.Name)?.Process(new RequestConnectSpring() { BattleID = id });
+                if (battle != null) Global.Server.ConnectedUsers.Get(Global.Account.Name)?.Process(new RequestConnectSpring() { BattleID = battle.BattleID });
             }
 
             return RedirectToAction("Planet", "Planetwars", new { id = id });
