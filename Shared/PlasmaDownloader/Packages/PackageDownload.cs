@@ -229,7 +229,6 @@ namespace PlasmaDownloader.Packages
 			}
 			catch (Exception ex)
 			{
-				Abort();
 				Trace.TraceError("Error downloading {0} {1}", Name, ex);
 				Finish(false);
 			}
