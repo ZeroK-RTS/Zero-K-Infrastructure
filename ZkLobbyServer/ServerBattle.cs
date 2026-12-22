@@ -321,6 +321,7 @@ namespace ZkLobbyServer
                 ubs = new UserBattleStatus(user.Name, user.User, GenerateClientScriptPassword(user.Name));
                 Users[user.Name] = ubs;
             }
+            else ubs.LobbyUser = user.User;
 
             ValidateBattleStatus(ubs);
             user.MyBattle = this;

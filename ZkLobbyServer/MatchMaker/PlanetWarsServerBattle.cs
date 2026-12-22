@@ -24,8 +24,9 @@ namespace ZkLobbyServer
             MaxPlayers = option.TeamSize*2;
             prototype = option;
 
-            foreach (var pe in option.Attackers) Users[pe] = new UserBattleStatus(pe, server.ConnectedUsers.Get(pe)?.User, GenerateClientScriptPassword(pe)) {AllyNumber = 0};
-            foreach (var pe in option.Defenders) Users[pe] = new UserBattleStatus(pe, server.ConnectedUsers.Get(pe)?.User, GenerateClientScriptPassword(pe)) { AllyNumber = 1 };
+            // Attackers keep their slot if they disconnect during defense, so they can be offline here.
+            foreach (var pe in option.Attackers) Users[pe] = new UserBattleStatus(pe, server.GetUser(pe), GenerateClientScriptPassword(pe)) {AllyNumber = 0};
+            foreach (var pe in option.Defenders) Users[pe] = new UserBattleStatus(pe, server.GetUser(pe), GenerateClientScriptPassword(pe)) { AllyNumber = 1 };
 
             if (ModOptions == null) ModOptions = new Dictionary<string, string>();
 
