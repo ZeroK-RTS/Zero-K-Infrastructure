@@ -359,25 +359,25 @@ namespace ZeroKWeb.Controllers
                 else 
                     db.Clans.InsertOnSubmit(clan);
 
-                db.SaveChanges();
-
-                acc.ClanID = clan.ClanID;
-
-                // we created a new clan, set self as founder and rights
-                AddClanLeader(acc.AccountID, clan.ClanID, db);
-
-                db.SaveChanges();
-
-                if (image != null && image.ContentLength > 0)
+                var hasBackground = bgimage?.ContentLength > 0;
+                using (var icon = ReadClanImage(image))
+                using (var background = hasBackground ? ReadClanImage(bgimage) : null)
                 {
-                    var im = Image.FromStream(image.InputStream);
-                    if (im.Width != 64 || im.Height != 64) im = im.GetResized(64, 64, InterpolationMode.HighQualityBicubic);
-                    im.Save(Server.MapPath(clan.GetImageUrl()));
-                }
-                if (bgimage != null && bgimage.ContentLength > 0)
-                {
-                    var im = Image.FromStream(bgimage.InputStream);
-                    im.Save(Server.MapPath(clan.GetBGImageUrl()));
+                    if (icon == null || (hasBackground && background == null))
+                        return Content("Cannot read the clan image or background. Please upload a valid image.");
+
+                    db.SaveChanges();
+                    acc.ClanID = clan.ClanID;
+                    AddClanLeader(acc.AccountID, clan.ClanID, db);
+                    db.SaveChanges();
+
+                    var path = Server.MapPath(clan.GetImageUrl());
+                    if (icon.Width == 64 && icon.Height == 64) icon.Save(path);
+                    else
+                    {
+                        using (var resized = icon.GetResized(64, 64)) resized.Save(path);
+                    }
+                    background?.Save(Server.MapPath(clan.GetBGImageUrl()));
                 }
 
                 db.Events.InsertOnSubmit(PlanetwarsEventCreator.CreateEvent("New clan {0} formed by {1}", clan, acc));
@@ -390,5 +390,10 @@ namespace ZeroKWeb.Controllers
             return RedirectToAction("Detail", new { id = clan.ClanID });
         }
 
+        private static Image ReadClanImage(HttpPostedFileBase upload)
+        {
+            try { return Image.FromStream(upload.InputStream); }
+            catch (ArgumentException) { return null; }
+        }
     }
 }
