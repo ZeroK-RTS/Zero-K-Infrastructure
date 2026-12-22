@@ -38,6 +38,8 @@ namespace ZkLobbyServer
 
 
         private static object pickPortLock = new object();
+        private const int PickedPortHoldSeconds = 60;
+        private static Dictionary<int, DateTime> pickedPorts = new Dictionary<int, DateTime>(); // ports of rooms that may not be in server.Battles yet
         private static string hostingIp;
 
 
@@ -1307,8 +1309,12 @@ namespace ZkLobbyServer
                         .Distinct()
                         .ToDictionary(x => x, x => true);
 
-                while (usedPorts.ContainsKey(port) || reservedPorts.ContainsKey(port)) port++;
+                var now = DateTime.UtcNow;
+                foreach (var old in pickedPorts.Where(x => now.Subtract(x.Value).TotalSeconds > PickedPortHoldSeconds).Select(x => x.Key).ToList()) pickedPorts.Remove(old);
+
+                while (usedPorts.ContainsKey(port) || reservedPorts.ContainsKey(port) || pickedPorts.ContainsKey(port)) port++;
                 hostingPort = port;
+                pickedPorts[port] = now;
             }
         }
 
