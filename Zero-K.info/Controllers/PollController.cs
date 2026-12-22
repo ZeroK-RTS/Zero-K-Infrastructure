@@ -107,8 +107,9 @@ namespace ZeroKWeb.Controllers
 
                 p.IsHeadline = false;
                 db.Polls.DeleteOnSubmit(p);
+                // saved per poll: the next poll for the same role must find the holder this one elected
+                db.SaveChanges();
             }
-            db.SaveChanges();
         }
 
         /// <summary>
