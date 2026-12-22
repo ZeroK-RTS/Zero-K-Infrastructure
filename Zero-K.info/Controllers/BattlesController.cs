@@ -23,6 +23,9 @@ namespace ZeroKWeb.Controllers
                 return Content("No such battle exists");
             }
 
+            // the page prints every player with clan and faction: read them in one query, not one by one
+            db.SpringBattlePlayers.Where(x => x.SpringBattleID == bat.SpringBattleID).Include(x => x.Account.Clan).Include(x => x.Account.Faction).Load();
+
             if (bat.ForumThread != null)
             {
                 bat.ForumThread.UpdateLastRead(Global.AccountID, false);
