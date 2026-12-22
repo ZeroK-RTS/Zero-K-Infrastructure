@@ -31,14 +31,15 @@ namespace ZkData
                 "HH:mm:ss MMM dd, yyyy PST", "HH:mm:ss MMM. dd, yyyy PST", "HH:mm:ss MMM dd, yyyy PDT",
                 "HH:mm:ss MMM. dd, yyyy PDT"
             };
-            DateTime outputDateTime;
+            if (!DateTime.TryParseExact(payPalDateTime, dateFormats, new CultureInfo("en-US"), DateTimeStyles.None, out var time)) {
+                Trace.TraceWarning("Missing or unrecognized PayPal payment date. Using the current local time.");
+                return DateTime.Now;
+            }
 
-            DateTime.TryParseExact(payPalDateTime, dateFormats, new CultureInfo("en-US"), DateTimeStyles.None, out outputDateTime);
+            var offset = TimeSpan.FromHours(payPalDateTime.EndsWith("PDT", StringComparison.Ordinal) ? -7 : -8);
 
-            // convert to local timezone  
-            outputDateTime = outputDateTime.AddHours(8);
-
-            return outputDateTime;
+            // Contributions are stored in server local time.
+            return new DateTimeOffset(time, offset).LocalDateTime;
         }
 
         public static double ConvertToEuros(string fromCurrency, double fromAmount) {
