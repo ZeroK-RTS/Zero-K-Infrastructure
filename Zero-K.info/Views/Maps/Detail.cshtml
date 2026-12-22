@@ -96,11 +96,12 @@
         </div>
     }
     
-    @if (Model.Resource.SpringBattlesByMapResourceID.Any())
+    @{ var lastBattles = new ZkDataContext().SpringBattles.Where(x => x.MapResourceID == m.ResourceID).OrderByDescending(x => x.SpringBattleID).Take(10).ToList(); }
+    @if (lastBattles.Any())
     {
         <div class="fleft border">
             <h3>@Html.ActionLink("Last battles","Index","Battles", new { Map = m.InternalName }, null) </h3>
-            @foreach (var b in Model.Resource.SpringBattlesByMapResourceID.OrderByDescending(x => x.SpringBattleID).Take(10))
+            @foreach (var b in lastBattles)
             {
                 <small>@Html.PrintBattle(b)</small><br />
             }
