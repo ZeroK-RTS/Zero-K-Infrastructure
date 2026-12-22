@@ -345,6 +345,10 @@ namespace ZeroKWeb.Controllers
                             .Select(x => new GraphPoint() { Day = x.First().Day, Value = x.Average(y => y.Value) })
                             .ToList();
 
+                else
+                    // Trimming and normalizing must not change the next request's cached series.
+                    data = data.Select(x => new GraphPoint { Day = x.Day, Value = x.Value }).ToList();
+
                 if (data.Count > 0) data.RemoveAt(data.Count - 1);
                 series.Add(new GraphSeries() { Title = prov.Title, Data = data });
             }
@@ -353,10 +357,11 @@ namespace ZeroKWeb.Controllers
             if (model.Normalize)
                 foreach (var s in series)
                 {
+                    if (s.Data.Count == 0) continue;
                     var min = s.Data.Min(x => x.Value);
                     var max = s.Data.Max(x => x.Value);
 
-                    foreach (var d in s.Data) d.Value = 100.0 * (d.Value - min) / (max - min);
+                    foreach (var d in s.Data) d.Value = max == min ? 0 : 100.0 * (d.Value - min) / (max - min);
                 }
 
             model.GraphingData = series;
