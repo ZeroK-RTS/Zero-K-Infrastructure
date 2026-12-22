@@ -136,7 +136,7 @@ namespace ZeroKWeb
 			{
 				mission.CreatedTime = DateTime.UtcNow;
 				mission.ForumThread = new ForumThread() { Title = mission.Name, ForumCategory = db.ForumCategories.FirstOrDefault(x=>x.ForumMode==ForumMode.Missions), CreatedAccountID = acc.AccountID, LastPostAccountID= acc.AccountID };
-				mission.ForumThread.UpdateLastRead(acc.AccountID, true);
+				mission.ForumThread.UpdateLastRead(db, acc.AccountID, true);
 				db.Missions.InsertOnSubmit(mission);
 			}
 			mission.AccountID = acc.AccountID;

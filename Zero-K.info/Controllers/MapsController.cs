@@ -402,7 +402,7 @@ namespace ZeroKWeb.Controllers
             }
 
             if (res.ForumThread != null) {
-                res.ForumThread.UpdateLastRead(Global.AccountID, false);
+                res.ForumThread.UpdateLastRead(db, Global.AccountID, false);
                 db.SaveChanges();
             }
 

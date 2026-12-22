@@ -162,7 +162,7 @@ namespace ZeroKWeb.Controllers
         {
             var db = new ZkDataContext();
             var gameMode = db.GameModes.Find(id);
-            gameMode?.ForumThread?.UpdateLastRead(Global.AccountID, false);
+            gameMode?.ForumThread?.UpdateLastRead(db, Global.AccountID, false);
             db.SaveChanges();
             return View("GameModeDetail", gameMode);
         }

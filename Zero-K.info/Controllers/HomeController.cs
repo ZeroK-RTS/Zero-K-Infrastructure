@@ -196,7 +196,7 @@ namespace ZeroKWeb.Controllers
 
 				if (result.Headlines.Any())
 				{
-				    foreach (var h in result.Headlines) h.ForumThread.UpdateLastRead(Global.AccountID, false);
+				    foreach (var h in result.Headlines) h.ForumThread.UpdateLastRead(db, Global.AccountID, false);
 
 				    db.SaveChanges();
 				}

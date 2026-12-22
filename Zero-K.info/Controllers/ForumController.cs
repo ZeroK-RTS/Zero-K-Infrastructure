@@ -463,7 +463,7 @@ namespace ZeroKWeb.Controllers
                         thread.LastPostAccountID = Global.AccountID;
                     }
                     thread.PostCount = thread.ForumPosts.Count();
-                    thread.UpdateLastRead(Global.AccountID, true, thread.LastPost);
+                    thread.UpdateLastRead(db, Global.AccountID, true, thread.LastPost);
 
                     db.SaveChanges();
                 }
@@ -528,7 +528,7 @@ namespace ZeroKWeb.Controllers
             }
 
             var res = new ThreadResult();
-            res.GoToPost = postID ?? t.UpdateLastRead(Global.AccountID, false);
+            res.GoToPost = postID ?? t.UpdateLastRead(db, Global.AccountID, false);
 
             db.SaveChanges();
 
