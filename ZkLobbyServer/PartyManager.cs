@@ -98,27 +98,27 @@ namespace ZkLobbyServer
 
                     var inviteeUser = usr;
                     var inviterUser = server.ConnectedUsers.Get(inv.Inviter);
+                    if (inviterUser == null) return; // the inviter is gone
 
-                    if (inviterUser != null)
+                    // the parties as they are now, either side can have changed party since the invite was sent
+                    var inviterParty = GetParty(inv.Inviter);
+                    var inviteeParty = GetParty(usr.Name);
+                    if ((inviterParty != null) && (inviterParty == inviteeParty)) return;
+
+                    var targetBattle = inviterUser.MyBattle ?? inviteeUser.MyBattle; // join inviter user's battle, if its empty join invitee user's battle
+                    if (targetBattle != null)
                     {
-                        var targetBattle = inviterUser.MyBattle ?? inviteeUser.MyBattle; // join inviter user's battle, if its empty join invitee user's battle
-                        if (targetBattle != null)
-                        {
-                            if (inviteeUser.MyBattle != targetBattle) await server.ForceJoinBattle(inviteeUser.Name, targetBattle);
-                            if (inviterUser.MyBattle != targetBattle) await server.ForceJoinBattle(inviterUser.Name, targetBattle);
-                        }
+                        if (inviteeUser.MyBattle != targetBattle) await server.ForceJoinBattle(inviteeUser.Name, targetBattle);
+                        if (inviterUser.MyBattle != targetBattle) await server.ForceJoinBattle(inviterUser.Name, targetBattle);
                     }
-
-
-                    var inviterParty = parties.FirstOrDefault(x => x.PartyID == response.PartyID);
-                    var inviteeParty = parties.FirstOrDefault(x => x.UserNames.Contains(usr.Name));
 
                     Party party = null;
 
                     if ((inviterParty == null) && (inviteeParty != null)) party = inviteeParty;
                     if ((inviterParty == null) && (inviteeParty == null))
                     {
-                        party = new Party(inv.PartyID);
+                        // the invite's ID can belong to a party the inviter has left
+                        party = new Party(parties.Any(x => x.PartyID == inv.PartyID) ? Interlocked.Increment(ref partyCounter) : inv.PartyID);
                         parties.Add(party);
                     }
                     if ((inviterParty != null) && (inviteeParty == null)) party = inviterParty;
