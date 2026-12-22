@@ -231,6 +231,28 @@ function GlobalPageInit(root) {
     var target = s.find("#ajaxScrollTarget");
 
     if (frm && typeof frm.attr("id") != "undefined") {
+        var query = frm.serialize();
+        var requestId = 0;
+        function loadResults(offset) {
+            var id = ++requestId;
+            ajaxScrollEnabled = false;
+            prg.show();
+            $.post(frm.attr("action"), query + "&offset=" + offset, function(ret) {
+                if (id !== requestId) return;
+                if (offset === 0) {
+                    target.html(ret);
+                    ReplaceHistory(query);
+                } else target.append(ret);
+                ajaxScrollOffset = offset + ajaxScrollCount;
+                ajaxScrollEnabled = ret !== "";
+                prg.hide();
+            }).fail(function() {
+                if (id !== requestId) return;
+                ajaxScrollEnabled = offset !== 0;
+                prg.hide();
+            });
+        }
+
         window.onscroll = function() {
             if (!ajaxScrollEnabled) {
                 return;
@@ -244,30 +266,13 @@ function GlobalPageInit(root) {
             var scrollTop = page.scrollTop();
             if (scrollTop == 0) scrollTop = el.scrollTop;
             if (el.scrollHeight - (scrollTop + el.clientHeight) < 50) {
-                ajaxScrollEnabled = false;
-                prg.show();
-                $.post(frm.attr("action"), frm.serialize() + "&offset=" + ajaxScrollOffset, function(ret) {
-                    target.append(ret);
-                    ajaxScrollOffset = ajaxScrollOffset + ajaxScrollCount;
-                    if (ret == "") ajaxScrollEnabled = false;
-                    else ajaxScrollEnabled = true;
-                    prg.hide();
-                });
+                loadResults(ajaxScrollOffset);
             }
         };
 
         frm.submit(function() {
-            ajaxScrollEnabled = false;
-            ajaxScrollOffset = 0;
-            prg.show();
-            $.post(frm.attr("action"), frm.serialize() + "&offset=" + ajaxScrollOffset, function(ret) {
-                target.html(ret);
-                ajaxScrollOffset = ajaxScrollCount;
-                ajaxScrollEnabled = true;
-                prg.hide();
-                ReplaceHistory(frm.serialize());
-
-            });
+            query = frm.serialize();
+            loadResults(0);
             return false;
         });
     }
