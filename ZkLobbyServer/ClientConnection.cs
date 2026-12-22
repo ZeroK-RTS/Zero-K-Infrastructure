@@ -100,16 +100,24 @@ namespace ZkLobbyServer
                 await this.SendCommand(user); // send self to self first
 
                 connectedUser = server.ConnectedUsers.GetOrAdd(user.Name, (n) => new ConnectedUser(server, user));
-                connectedUser.User = user;
-                connectedUser.Connections.TryAdd(this, true);
 
                 // close other connections
                 foreach (var otherConnection in connectedUser.Connections.Keys.Where(x => x != null && x != this).ToList())
                 {
-                    otherConnection.RequestClose();
                     bool oth;
-                    connectedUser.Connections.TryRemove(otherConnection, out oth);
+                    connectedUser.Connections.TryRemove(otherConnection, out oth); // removed first, so that its close does not run the disconnect cleanup
+                    otherConnection.RequestClose();
                 }
+
+                // the new client knows nothing of the channels, room and party of a session it takes over
+                if (connectedUser.User != user)
+                {
+                    await connectedUser.LeaveChannelsAndBattles();
+                    await server.PartyManager.OnUserDisconnected(user.Name);
+                }
+
+                connectedUser.User = user;
+                connectedUser.Connections.TryAdd(this, true);
 
                 server.SessionTokens[ret.LoginResponse.SessionToken] = user.AccountID;
 

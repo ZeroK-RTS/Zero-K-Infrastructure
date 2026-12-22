@@ -697,15 +697,7 @@ namespace ZkLobbyServer
             bool dummy;
             if (Connections.TryRemove(con, out dummy) && (Connections.Count == 0))
             {
-                // notify all channels where i am to all users that i left 
-                foreach (var chan in server.Channels.Values.Where(x => x.Users.ContainsKey(Name)).ToList()) await Process(new LeaveChannel() { ChannelName = chan.Name });
-
-                foreach (var b in server.Battles.Values.Where(x => x.Users.ContainsKey(Name)))
-                {
-                    await LeaveBattle(b);
-                    await b.RecalcSpectators();
-                }
-
+                await LeaveChannelsAndBattles();
 
                 if (await server.MatchMaker.RemoveUser(Name, true))
                 {
@@ -735,6 +727,18 @@ namespace ZkLobbyServer
                         await db.SaveChangesAsync();
                     }
                 }
+            }
+        }
+
+        public async Task LeaveChannelsAndBattles()
+        {
+            // notify all channels where i am to all users that i left 
+            foreach (var chan in server.Channels.Values.Where(x => x.Users.ContainsKey(Name)).ToList()) await Process(new LeaveChannel() { ChannelName = chan.Name });
+
+            foreach (var b in server.Battles.Values.Where(x => x.Users.ContainsKey(Name)))
+            {
+                await LeaveBattle(b);
+                await b.RecalcSpectators();
             }
         }
 
