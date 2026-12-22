@@ -434,11 +434,15 @@ namespace Ratings
                             continue;
                         }
                         processedPlayers.Add(accountRating.AccountID);
-                        if (Math.Abs(playerRatings[accountRating.AccountID].LadderElo - accountRating.LadderElo ?? 9999) > 0.5
-                            || Math.Abs(playerRatings[accountRating.AccountID].RealElo - accountRating.RealElo) > 0.5
-                            || accountRating.IsRanked != (playerRatings[accountRating.AccountID].Rank < int.MaxValue))
+                        var rating = playerRatings[accountRating.AccountID];
+                        // The decay hour is persisted even when the change is half a point or less.
+                        bool ladderChanged = category == RatingCategory.MatchMaking
+                            ? rating.LadderElo != (float?)accountRating.LadderElo
+                            : Math.Abs(rating.LadderElo - accountRating.LadderElo ?? 9999) > 0.5;
+                        if (ladderChanged || Math.Abs(rating.RealElo - accountRating.RealElo) > 0.5
+                            || accountRating.IsRanked != (rating.Rank < int.MaxValue))
                         {
-                            accountRating.UpdateFromRatingSystem(playerRatings[accountRating.AccountID]);
+                            accountRating.UpdateFromRatingSystem(rating);
                         }
                     }
                     foreach (int player in playerRatings.Keys)
@@ -518,6 +522,7 @@ namespace Ratings
 
                 //update ladders
                 int currentDay = RatingSystems.ConvertDateToDays(DateTime.UtcNow);
+                int decayHours = category == RatingCategory.MatchMaking ? TakeLadderDecayHours() : 0;
                 int playerCount = 0;
                 using (var db = new ZkDataContext())
                 {
@@ -539,6 +544,11 @@ namespace Ratings
                         else
                         {
                             ladderElo = (float?)db.AccountRatings.Where(x => x.AccountID == p.id && x.RatingCategory == category).FirstOrDefault()?.LadderElo ?? DefaultRating.LadderElo;
+                        }
+                        float decayFloor = elo - DynamicConfig.Instance.MmLadderMaxDecay;
+                        if (decayHours > 0 && p.onLadder && ladderElo > decayFloor)
+                        {
+                            ladderElo = Math.Max(decayFloor, ladderElo - (float)(decayHours * DynamicConfig.Instance.MmLadderDecayPerHour));
                         }
                         playerRatings[p.id] = new PlayerRating(int.MaxValue, 1, elo, lastNaturalRatingVar, GlobalConst.NaturalRatingVariancePerDay(lastDay.totalWeight), lastDay.day, currentDay, ladderElo, p.onLadder);
                         float rating = -playerRatings[p.id].LadderElo;
@@ -672,6 +682,19 @@ namespace Ratings
             }
             PendingDebriefing discard;
             debriefings.ForEach(x => pendingDebriefings.TryRemove(x.Key, out discard));
+        }
+
+        private int TakeLadderDecayHours()
+        {
+            const string varName = "matchMakingLadderDecayHour";
+            long hour = DateTime.UtcNow.Ticks / TimeSpan.TicksPerHour;
+            long lastHour;
+            if (!long.TryParse(MiscVar.GetValue(varName), out lastHour) || lastHour > hour)
+            {
+                lastHour = hour;
+            }
+            MiscVar.SetValue(varName, hour.ToString()); // in the db, so a restart does not skip or repeat decay
+            return (int)(hour - lastHour);
         }
 
 
