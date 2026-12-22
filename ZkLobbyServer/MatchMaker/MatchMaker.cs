@@ -814,7 +814,8 @@ namespace ZkLobbyServer
                 RemoveUser(pl.Name, false);
             }
 
-            var readyUsers = lastMatchedUsers.Where(x => x.LastReadyResponse).ToList();
+            // a party leaves the queue as a whole when one member did not accept, the members who accepted do not play without it
+            var readyUsers = lastMatchedUsers.Where(x => x.LastReadyResponse && !nonAccepts.Any(y => y.Party != null && y.Party == x.Party)).ToList();
             var realBattles = ProposeBattles(readyUsers, true);
 
             var readyAndStarting = readyUsers.Where(x => realBattles.Any(y => y.Players.Contains(x))).ToList();
