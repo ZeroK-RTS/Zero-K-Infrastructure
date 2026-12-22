@@ -262,12 +262,12 @@
     @if (!Model.IsDeleted || Global.IsModerator)
     {
         <div id="usr_trophies" class="">
-            @foreach (var award in Model.AccountBattleAwards.GroupBy(x => x.AwardKey).OrderByDescending(x => x.Count()))
+            @foreach (var award in new ZkDataContext().AccountBattleAwards.Where(x => x.AccountID == Model.AccountID).GroupBy(x => x.AwardKey).Select(g => new { g.Key, Count = g.Count(), Description = g.Min(x => x.AwardDescription) }).OrderByDescending(x => x.Count))
             {
                 <div class="fleft border" style="margin: 3px;">
-                    <img src="/img/Awards/trophy_@(award.Key).png" height="30" alt="@award.Key" title="@award.First().AwardDescription.Split(',').First()" />
+                    <img src="/img/Awards/trophy_@(award.Key).png" height="30" alt="@award.Key" title="@((award.Description ?? "").Split(',').First())" />
                     <br />
-                    <center>@award.Count()</center>
+                    <center>@award.Count</center>
                 </div>
             }
             <br class="clearfloat" />
