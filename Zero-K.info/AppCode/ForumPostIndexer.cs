@@ -15,8 +15,6 @@ namespace ZeroKWeb
 {
     public class ForumPostIndexer
     {
-        readonly ForumWikiParser parser = new ForumWikiParser();
-
         readonly ConcurrentDictionary<string, int> wordIDs = new ConcurrentDictionary<string, int>();
 
         public ForumPostIndexer() {
@@ -92,7 +90,7 @@ namespace ZeroKWeb
         }
 
         public void IndexPost(ForumPost post) {
-            var words = parser.Parse(post.Text)
+            var words = new ForumWikiParser().Parse(post.Text)
                     .Where(x => x is LiteralTag && x.Text?.Length < 100)
                     .Select(x => SanitizeWord(x.Text))
                     .Where(x => !string.IsNullOrEmpty(x))
