@@ -6,14 +6,14 @@
 } else {
   Page.Title = "PlanetWars events";
 }
-@using (Ajax.BeginForm("Events", new { accountID = Model.AccountID, clanID = Model.ClanID, planetID = Model.PlanetID, springBattleID = Model.SpringBattleID, partial = Model.Partial, pageSize = Model.PageSize }, new AjaxOptions() { InsertionMode = InsertionMode.Replace, UpdateTargetId = "events", LoadingElementId = "ajaxScrollProgress" })) {
+@using (Ajax.BeginForm("Events", new { accountID = Model.AccountID, clanID = Model.ClanID, factionID = Model.FactionID, planetID = Model.PlanetID, springBattleID = Model.SpringBattleID, partial = Model.Partial, pageSize = Model.PageSize }, new AjaxOptions() { InsertionMode = InsertionMode.Replace, UpdateTargetId = "events", LoadingElementId = "ajaxScrollProgress" })) {
   <div id='events'>
     @if (!Model.Partial) {
       <h3>
         PlanetWars events</h3>
     }
     <small>
-      @Html.Hidden("page", Model.Page, new { id = "ev_page" })
+      <input type="hidden" name="page" value="@Model.Page" id="ev_page" />
       <table cellpadding='0' cellspacing='0'>
         <th>
           Time
@@ -42,7 +42,7 @@
             }
           </td>
           <td align="right">
-          Page @(Model.Page+1) / @Model.PageCount <a href='@Url.Action("Events", "Planetwars", new { accountID = Model.AccountID, clanID = Model.ClanID, planetID = Model.PlanetID, springBattleID = Model.SpringBattleID, pageSize = int.MaxValue })'>all</a> | <a href='@Url.Action("Events", "Planetwars")'>unfiltered</a>
+          Page @(Model.Page+1) / @Model.PageCount <a href='@Url.Action("Events", "Planetwars", new { accountID = Model.AccountID, clanID = Model.ClanID, factionID = Model.FactionID, planetID = Model.PlanetID, springBattleID = Model.SpringBattleID, filter = Model.Filter, pageSize = int.MaxValue })'>all</a> | <a href='@Url.Action("Events", "Planetwars")'>unfiltered</a>
             @Html.TextBox("filter", Model.Filter)<input type="image" src="http://cdn1.iconfinder.com/data/icons/freeapplication/png/24x24/Filter.png" alt="filter events" value="filter" id="ev_submit" style="border: medium none; vertical-align:middle;" />
             
           </td>

@@ -233,9 +233,11 @@ namespace ZeroKWeb.Controllers
             if (!string.IsNullOrEmpty(filter)) res = res.Where(x => x.Text.Contains(filter));
             res = res.OrderByDescending(x => x.EventID);
 
+            var pageCount = Math.Max(1, (int)Math.Ceiling(res.Count() / (double)pageSize));
+            page = page.Clamp(0, pageCount - 1);
             var ret = new EventsResult
                       {
-                          PageCount = (res.Count() / pageSize) + 1,
+                          PageCount = pageCount,
                           Page = page,
                           Events = res.Skip(page * pageSize).Take(pageSize),
                           PlanetID = planetID,
@@ -243,6 +245,7 @@ namespace ZeroKWeb.Controllers
                           SpringBattleID = springBattleID,
                           Filter = filter,
                           ClanID = clanID,
+                          FactionID = factionID,
                           Partial = partial,
                           PageSize = pageSize
                       };
@@ -877,6 +880,7 @@ namespace ZeroKWeb.Controllers
     {
         public int? AccountID;
         public int? ClanID;
+        public int? FactionID;
         public IQueryable<Event> Events;
         public string Filter;
         public int Page;
