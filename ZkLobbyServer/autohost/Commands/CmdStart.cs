@@ -34,7 +34,8 @@ namespace ZkLobbyServer
             if (afkers.Any())
             {
                 wait = true;
-                await battle.SayBattle("The following users are afk and will be spectated: " + afkers.Select(x => x.Name).StringJoin());
+                var spectated = afkers.Where(battle.CanSpectate).ToList();
+                if (spectated.Any()) await battle.SayBattle("The following users are afk and will be spectated: " + spectated.Select(x => x.Name).StringJoin());
             }
             if (unready.Any())
             {
