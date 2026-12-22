@@ -17,7 +17,13 @@ namespace ZeroKWeb
             ZkDataContext.AfterEntityChange += ZkDataContextOnAfterEntityChange;
         }
 
-        ConcurrentDictionary<string,MvcHtmlString>  cache = new ConcurrentDictionary<string, MvcHtmlString>();
+        private sealed class CacheEntry
+        {
+            public string Text;
+            public MvcHtmlString Html;
+        }
+
+        readonly ConcurrentDictionary<string, CacheEntry> cache = new ConcurrentDictionary<string, CacheEntry>();
 
         void ZkDataContextOnAfterEntityChange(object sender, ZkDataContext.EntityEntry dbEntityEntry) {
             // Invalidates cache on entity changes
@@ -25,7 +31,7 @@ namespace ZeroKWeb
             if (dbEntityEntry.State != EntityState.Added && dbEntityEntry.State != EntityState.Modified) return;
             if (post != null)
             {
-                MvcHtmlString dummy;
+                CacheEntry dummy;
                 cache.TryRemove(GetKey(post, true), out dummy);
                 cache.TryRemove(GetKey(post, false), out dummy);
             } else
@@ -33,7 +39,7 @@ namespace ZeroKWeb
                 var news = dbEntityEntry.Entity as News;
                 if (news != null)
                 {
-                    MvcHtmlString dummy;
+                    CacheEntry dummy;
                     cache.TryRemove(GetKey(news, true), out dummy);
                     cache.TryRemove(GetKey(news, false), out dummy);
                 }
@@ -49,29 +55,25 @@ namespace ZeroKWeb
         }
 
         public MvcHtmlString GetCachedHtml(ForumPost post, HtmlHelper html) {
-            MvcHtmlString parsed;
-            if (cache.TryGetValue(GetKey(post), out parsed)) return parsed;
-            else
-            {
-                var parser =new ForumWikiParser();
-                parsed = new MvcHtmlString(parser.TranslateToHtml(post.Text, html));
-                cache[GetKey(post)] = parsed;
-            }
-            return parsed;
+            return GetCachedHtml(GetKey(post), post.Text, html);
         }
 
         public MvcHtmlString GetCachedHtml(News post, HtmlHelper html)
         {
-            MvcHtmlString parsed;
-            if (cache.TryGetValue(GetKey(post), out parsed)) return parsed;
-            else
-            {
-                var parser = new ForumWikiParser();
-                parsed = new MvcHtmlString(parser.TranslateToHtml(post.Text, html));
-                cache[GetKey(post)] = parsed;
-            }
-            return parsed;
+            return GetCachedHtml(GetKey(post), post.Text, html);
         }
 
+        private MvcHtmlString GetCachedHtml(string key, string text, HtmlHelper html)
+        {
+            // A request with an older snapshot can refill the cache after edit invalidation.
+            CacheEntry entry;
+            if (cache.TryGetValue(key, out entry) && entry.Text == text) return entry.Html;
+
+            var parsed = new MvcHtmlString(new ForumWikiParser().TranslateToHtml(text, html));
+            // Polls include live totals and controls for the current reader.
+            if (text == null || text.IndexOf("[poll]", System.StringComparison.OrdinalIgnoreCase) < 0)
+                cache[key] = new CacheEntry { Text = text, Html = parsed };
+            return parsed;
+        }
     }
 }
