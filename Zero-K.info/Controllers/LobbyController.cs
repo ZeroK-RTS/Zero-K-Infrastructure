@@ -183,6 +183,8 @@ namespace ZeroKWeb.Controllers
         {
             model = model ?? new ChatModel();
 
+            // A failed lookup still marks the messages as read, so it is not repeated on every page.
+            var lastRead = DateTime.UtcNow;
             try
             {
                 using (var db = new ZkDataContext())
@@ -200,12 +202,17 @@ namespace ZeroKWeb.Controllers
                         model.Channel = "";
 
                         // Messages arriving after this query belong to the next notification.
-                        acc.LastChatRead = unread[0].Time;
-                        db.SaveChanges();
+                        lastRead = unread[0].Time;
                     }
                 }
             } catch (Exception ex) {
                 Trace.TraceError($"Error loading chat notifications for {Global.Account.Name}: {ex.Message}\n{ex.StackTrace}");
+            }
+            using (var db = new ZkDataContext())
+            {
+                var acc = db.Accounts.Where(x => x.AccountID == Global.AccountID).First();
+                acc.LastChatRead = lastRead;
+                db.SaveChanges();
             }
 
             return PartialView("ChatNotification", model);
