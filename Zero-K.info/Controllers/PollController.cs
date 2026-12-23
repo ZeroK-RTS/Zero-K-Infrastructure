@@ -145,6 +145,10 @@ namespace ZeroKWeb.Controllers
                 }
             }
 
+            // the prompt was cancelled or left empty: nothing to ask, so no poll
+            if (string.IsNullOrWhiteSpace(text)) return RedirectToAction("Detail", "Users", new { id = Global.AccountID });
+            if (text.Length > 500) return Content("The text is too long, please use at most 500 characters");
+
             var p = new Poll()
                     {
                         CreatedAccountID = Global.AccountID,
