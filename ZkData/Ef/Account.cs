@@ -528,6 +528,8 @@ namespace ZkData
             PwDropshipsUsed = 0;
             PwMetalProduced = 0;
             PwMetalUsed = 0;
+            PwWarpProduced = 0;
+            PwWarpUsed = 0;
         }
 
 
