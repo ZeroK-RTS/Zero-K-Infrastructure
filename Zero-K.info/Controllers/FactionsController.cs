@@ -45,6 +45,8 @@ namespace ZeroKWeb.Controllers
             if (!keepClan && acc.Clan != null) ClansController.PerformLeaveClan(Global.AccountID);
             db.AccountRoles.DeleteAllOnSubmit(acc.AccountRolesByAccountID.Where(x => !keepClan || x.ClanID == null).ToList());
             acc.ResetQuotas();
+            // nominations and recall votes for this player's faction roles end with the membership
+            db.Polls.DeleteAllOnSubmit(acc.PollsByRoleTargetAccountID.Where(x => !x.RoleType.IsClanOnly).ToList());
 
             foreach (var ps in acc.PlanetStructures)
             {
