@@ -370,36 +370,38 @@ namespace ZeroKWeb.Controllers
 			}
 
 			var postTitle = "Starting post ";
+			var posts = db.ForumPosts.Where(x => x.ForumThreadID == id);
             if (Global.IsAccountAuthorized)
             {
-                if ((last = thread.ForumThreadLastReads.SingleOrDefault(x => x.AccountID == Global.AccountID)) != null)
+                if ((last = db.ForumThreadLastReads.SingleOrDefault(x => x.ForumThreadID == id && x.AccountID == Global.AccountID)) != null)
                 {
                     if (last.LastRead < thread.LastPost)
                     {
                         postTitle = "First unread post ";
-                        post = thread.ForumPosts.Where(x => x.Created > last.LastRead).OrderBy(x => x.ForumPostID).FirstOrDefault();
+                        post = posts.Where(x => x.Created > last.LastRead).OrderBy(x => x.ForumPostID).FirstOrDefault();
                     }
                     else
                     {
                         postTitle = "Last post ";
-                        post = thread.ForumPosts.OrderByDescending(x => x.ForumPostID).FirstOrDefault();
+                        post = posts.OrderByDescending(x => x.ForumPostID).FirstOrDefault();
                     }
                 }
-                else if ((lastForum = thread.ForumCategory.ForumLastReads.SingleOrDefault(x => x.AccountID == Global.AccountID)) != null)
+                else if ((lastForum = db.ForumLastReads.SingleOrDefault(x => x.ForumCategoryID == thread.ForumCategoryID && x.AccountID == Global.AccountID)) != null)
                 {
                     if (lastForum.LastRead < thread.LastPost)
                     {
                         postTitle = "First unread post ";
-                        post = thread.ForumPosts.Where(x => x.Created > lastForum.LastRead).OrderBy(x => x.ForumPostID).FirstOrDefault();
+                        post = posts.Where(x => x.Created > lastForum.LastRead).OrderBy(x => x.ForumPostID).FirstOrDefault();
                     }
                     else
                     {
                         postTitle = "Last post ";
-                        post = thread.ForumPosts.OrderByDescending(x => x.ForumPostID).FirstOrDefault();
+                        post = posts.OrderByDescending(x => x.ForumPostID).FirstOrDefault();
                     }
                 }
+                else post = posts.OrderBy(x => x.ForumPostID).FirstOrDefault();
             }
-            else post = thread.ForumPosts.OrderBy(x => x.ForumPostID).FirstOrDefault();
+            else post = posts.OrderBy(x => x.ForumPostID).FirstOrDefault();
 			var sb = new StringBuilder();
 
 			if (post != null)
