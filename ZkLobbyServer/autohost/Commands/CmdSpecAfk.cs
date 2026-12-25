@@ -22,13 +22,14 @@ namespace ZkLobbyServer
 
         public override async Task ExecuteArmed(ServerBattle battle, Say e)
         {
-            foreach (var usr in battle.Users.Values.Where(x => !x.IsSpectator && x.LobbyUser.IsAway && battle.CanSpectate(x)))
+            var afkers = battle.Users.Values.Where(x => !x.IsSpectator && x.LobbyUser.IsAway && battle.CanSpectate(x)).ToList();
+            foreach (var usr in afkers)
             {
                 await battle.server.GhostSay(new Say() { User = GlobalConst.NightwatchName, Target = usr.Name, Text = "You have been forced to spectator status due to inactivity.", IsEmote = true, Ring = true, Place = SayPlace.User });
                 await battle.Spectate(usr.Name);
             }
 
-            await battle.SayBattle($"forcing AFK to spectator");
+            if (afkers.Count > 0) await battle.SayBattle($"forcing AFK to spectator");
         }
 
         public override RunPermission GetRunPermissions(ServerBattle battle, string userName, out string reason)
