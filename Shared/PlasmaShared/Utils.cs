@@ -1014,13 +1014,13 @@ namespace PlasmaShared
             catch
             {
                 
-                if (Environment.OSVersion.Platform == PlatformID.Unix)
-                {
-                    Process.Start("xdg-open", url);
-                }
-                else if (Environment.OSVersion.Platform ==PlatformID.MacOSX)
+                if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX)) // checked first, Mono reports macOS as PlatformID.Unix
                 {
                     Process.Start("open", url);
+                }
+                else if (Environment.OSVersion.Platform == PlatformID.Unix)
+                {
+                    Process.Start("xdg-open", url);
                 }
                 else 
                 {
