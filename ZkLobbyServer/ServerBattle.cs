@@ -540,6 +540,17 @@ namespace ZkLobbyServer
         }
 
 
+        /// <summary>
+        ///     False when the room keeps this user as a player, as tournament and matchmaker rooms do with their rosters
+        /// </summary>
+        public bool CanSpectate(UserBattleStatus ubs)
+        {
+            var test = ubs.Clone();
+            test.IsSpectator = true;
+            ValidateBattleStatus(test);
+            return test.IsSpectator;
+        }
+
         public async Task Spectate(string name)
         {
             ConnectedUser usr;
