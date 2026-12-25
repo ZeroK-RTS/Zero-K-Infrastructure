@@ -308,10 +308,10 @@ namespace ChobbyLauncher
         {
             try
             {
-                DownloadType type;
-                if (string.IsNullOrEmpty(args.FileType) || !Enum.TryParse(args.FileType, out type)) type = DownloadType.NOTKNOWN;
+                // The name identifies the download. Its resource type is not known before the server answers,
+                // and Chobby can ask for a game by name as a map.
                 chobbyla.downloader.Downloads
-                    .Where(x => (x.TypeOfResource == type && (x.Alias == args.Name || x.Name == args.Name)))
+                    .Where(x => x.Alias == args.Name || x.Name == args.Name)
                     .ForEach(x => x.Abort());
             }
             catch (Exception ex)

@@ -65,6 +65,8 @@ namespace PlasmaDownloader.Torrents
                     return;
                 }
 
+                if (down.IsAborted) return; // cancelled while the server was asked
+
                 if (e == null || e.links == null || e.torrent == null || e.links.Count == 0)
                 {
                     Trace.TraceWarning("Cannot download {0}, not registered or has no links", down.Name);
@@ -99,7 +101,7 @@ namespace PlasmaDownloader.Torrents
                             var exTor = CreateTorrentFromFile(defPath);
                             if (exTor != null && exTor.InfoHash.Equals(tor.InfoHash))
                             {
-                                down.Finish(true);
+                                down.FinishPreparation(null);
                                 return; // done
                             }
                         }
@@ -111,9 +113,7 @@ namespace PlasmaDownloader.Torrents
                     //var wd = new WebMultiDownload(e.links.Shuffle(), GetDestPath(down.TypeOfResource, down.FileName), incomingFolder, tor);
                     
                     
-                    down.AddNeededDownload(wd);
-                    down.Finish(true); // mark current torrent dl as complete - will wait for dependency
-                    wd.Start(); // start dependent download
+                    down.FinishPreparation(wd); // the torrent download now waits for the transfer
 
                 }
                 catch (Exception ex)
