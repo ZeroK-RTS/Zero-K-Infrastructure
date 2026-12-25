@@ -231,7 +231,7 @@ namespace ZeroKWeb.SpringieInterface
                 {
                     if (allyNum > 0) text += " : ";
                     text += string.Format("{0}", (allyNum + 1));
-                    text += string.Format("={0}%)", (int)Math.Round((1.0 / (1.0 + Math.Pow(10, ((team.EloAvg - bestTeams.Where(x => !x.Equals(team)).Select(x => x.EloAvg).Average())) / 400.0))) * 100.0 * 2 / bestTeams.Count));
+                    text += string.Format("={0}%)", (int)Math.Round((1.0 / (1.0 + Math.Pow(10, ((bestTeams.Where(x => !x.Equals(team)).Select(x => x.EloAvg).Average() - team.EloAvg)) / 400.0))) * 100.0 * 2 / bestTeams.Count));
                     lastTeamElo = team.EloAvg;
 
                     foreach (var u in team.Items.SelectMany(x => x.LobbyId)) ret.Players.Single(x => x.LobbyID == u).AllyID = allyNum;
