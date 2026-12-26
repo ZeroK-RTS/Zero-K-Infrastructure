@@ -34,7 +34,8 @@ namespace PlasmaDownloader.Packages
         const string MasterUrl = "http://repos.springrts.com/";
 
         readonly PlasmaDownloader plasmaDownloader;
-        List<Repository> repositories = new List<Repository>();
+        readonly Task<List<Repository>> loadingRepositories;
+        List<Repository> repositories { get { return loadingRepositories.Result; } }
 
         public List<Repository> Repositories { get { return repositories; } }
 
@@ -47,7 +48,7 @@ namespace PlasmaDownloader.Packages
         public PackageDownloader(PlasmaDownloader plasmaDownloader)
         {
             this.plasmaDownloader = plasmaDownloader;
-            LoadRepositories();
+            loadingRepositories = Task.Factory.StartNew(LoadRepositories);
         }
 
         public void Dispose()
@@ -208,24 +209,19 @@ namespace PlasmaDownloader.Packages
 
 
 
-        void LoadRepositories()
+        List<Repository> LoadRepositories()
         {
             var path = Utils.MakePath(plasmaDownloader.SpringPaths.Cache, "repositories.json");
             try
             {
-                if (File.Exists(path))
-                {
-                    lock (repositories)
-                    {
-                        repositories = JsonConvert.DeserializeObject<RepositoryCache>(File.ReadAllText(path)).Repositories;
-                    }
-                }
+                if (File.Exists(path)) return JsonConvert.DeserializeObject<RepositoryCache>(File.ReadAllText(path)).Repositories;
                 else Trace.TraceWarning("PackageDownloader : File don't exist : {0}", path);
             }
             catch (Exception ex)
             {
                 Trace.TraceWarning("Could not load repository cache from {0}: {1}", path, ex);
             }
+            return new List<Repository>();
         }
 
 
