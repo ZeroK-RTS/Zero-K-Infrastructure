@@ -90,15 +90,7 @@ namespace ChobbyLauncher
                     else
                     {
                         internalName = GetSteamChobby();
-                        ver = downloader.PackageDownloader.GetByInternalName(internalName) ?? downloader.PackageDownloader.GetByTag(chobbyTag);
                     }
-
-                    if (ver == null)
-                    {
-                        Status = "Rapid package appears to be corrupted, please clear the folder";
-                        return false;
-                    }
-
                 }
                 else internalName = "Chobby $VERSION";
 
@@ -137,6 +129,13 @@ namespace ChobbyLauncher
                 
                 if (!isDev)
                 {
+                    if (IsSteamFolder) ver = downloader.PackageDownloader.GetByInternalName(internalName) ?? downloader.PackageDownloader.GetByTag(chobbyTag);
+                    if (ver == null)
+                    {
+                        Status = "Rapid package appears to be corrupted, please clear the folder";
+                        return false;
+                    }
+
                     Status = "Reseting configs and deploying AIs";
                     ConfigVersions.DeployAndResetConfigs(paths, ver);
                 }
