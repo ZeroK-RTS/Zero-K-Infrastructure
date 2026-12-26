@@ -213,7 +213,9 @@ namespace PlasmaDownloader.Packages
                         try
                         {
                             var convertor = new Sdp2Sdz();
-                            convertor.ConvertSdp2Sdz(paths, packageHash, targetSdz, (p) => { zipProgress = p; });
+                            // SdzNameTagForceDownload makes the archive of the Steam depot: built once, downloaded by every Steam player
+                            var level = rapidHandling == RapidHandling.SdzNameTagForceDownload ? CompressionLevel.Default : CompressionLevel.BestSpeed;
+                            convertor.ConvertSdp2Sdz(paths, packageHash, targetSdz, (p) => { zipProgress = p; }, level);
 
                             if (rapidHandling == RapidHandling.SdzNameHash) RemoveOtherSdzVersions(entry);
                         }catch(Exception ex)

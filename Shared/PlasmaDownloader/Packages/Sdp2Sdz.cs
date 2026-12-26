@@ -15,7 +15,7 @@ namespace PlasmaDownloader.Packages
     {
         private const int paralellZipForFilesAboveSize = 300000;
 
-        public void ConvertSdp2Sdz(SpringPaths paths, Hash sdpHash, string targetSdz, Action<double> progressIndicator = null)
+        public void ConvertSdp2Sdz(SpringPaths paths, Hash sdpHash, string targetSdz, Action<double> progressIndicator = null, CompressionLevel compressionLevel = CompressionLevel.BestSpeed)
         {
             var sdpPath = Path.Combine(paths.WritableDirectory, "packages", sdpHash + ".sdp");
             var tempSdz = Path.Combine(paths.WritableDirectory, "temp", sdpHash + ".sdz");
@@ -23,7 +23,7 @@ namespace PlasmaDownloader.Packages
             SdpArchive fileList;
             using (var fs = new FileStream(sdpPath, FileMode.Open)) fileList = new SdpArchive(new System.IO.Compression.GZipStream(fs, System.IO.Compression.CompressionMode.Decompress));
 
-            GenerateSdz(paths, fileList, tempSdz, progressIndicator);
+            GenerateSdz(paths, fileList, tempSdz, progressIndicator, compressionLevel);
 
             tempSdz.RenameWithOverwrite(targetSdz);
             sdpPath.RenameWithOverwrite(Path.ChangeExtension(sdpPath, "sdpzk")); // rename sdp -> sdpzk
@@ -32,7 +32,7 @@ namespace PlasmaDownloader.Packages
         /// <summary>
         /// Generates sdz archive from pool and file list
         /// </summary>
-        private void GenerateSdz(SpringPaths paths, SdpArchive fileList, string tempSdz, Action<double> progressIndicator)
+        private void GenerateSdz(SpringPaths paths, SdpArchive fileList, string tempSdz, Action<double> progressIndicator, CompressionLevel compressionLevel)
         {
             var pool = new Pool(paths);
 
@@ -47,7 +47,7 @@ namespace PlasmaDownloader.Packages
             using (var fs = new FileStream(tempSdz, FileMode.Create, FileAccess.Write, FileShare.None))
             using (var zip = new ZipOutputStream(fs, false))
             {
-                zip.CompressionLevel = CompressionLevel.BestSpeed;
+                zip.CompressionLevel = compressionLevel;
                 zip.ParallelDeflateThreshold = 0;
                 foreach (var fl in fileList.Files)
                 {
