@@ -164,7 +164,7 @@ namespace PlasmaDownloader.Packages
 			{
                 this.paths = downloader.SpringPaths;
 
-                downloader.PackageDownloader.LoadMasterAndVersions()?.Wait();
+                downloader.PackageDownloader.LoadMasterAndVersions(Name)?.Wait();
 			    var entry = downloader.PackageDownloader.FindEntry(Name);
 			    if (entry == null)
 			    {
