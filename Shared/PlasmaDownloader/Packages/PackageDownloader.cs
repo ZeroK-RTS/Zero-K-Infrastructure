@@ -126,22 +126,22 @@ namespace PlasmaDownloader.Packages
         }
 
 
-        private Task<bool> refreshing;
+        object refreshLocker = new object();
 
-
-        object loadMasterLocker = new object();
-
-        public Task<bool> LoadMasterAndVersions()
+        /// <summary>
+        /// Refreshes the repository the package belongs to, all repositories if it has none or is not found there
+        /// </summary>
+        public Task<bool> LoadMasterAndVersions(string packageName)
         {
-            lock (loadMasterLocker)
-                if (refreshing != null) return refreshing;
-                else refreshing = Task.Factory.StartNew(DoMasterRefresh);
-            return refreshing;
+            return Task.Factory.StartNew(() => { lock (refreshLocker) return RefreshVersions(packageName); });
         }
 
-
-
         public bool DoMasterRefresh()
+        {
+            lock (refreshLocker) return RefreshVersions(null);
+        }
+
+        bool RefreshVersions(string packageName)
         {
             var hasChanged = false;
             try
@@ -169,24 +169,15 @@ namespace PlasmaDownloader.Packages
                 }
 
 
-                // update all repositories 
-                var waiting = new List<Task<Repository.RefreshResponse>>();
-                foreach (var entry in repositories)
+                List<Repository> all;
+                lock (repositories) all = repositories.ToList();
+                var wanted = packageName != null ? all.Where(x => x.MayContain(packageName)).ToList() : all;
+
+                hasChanged = RefreshRepositories(wanted);
+                if (packageName != null && (wanted.Count == 0 || FindEntry(packageName) == null))
                 {
-                    try
-                    {
-                        var r = entry.Refresh(this.plasmaDownloader.SpringPaths.WritableDirectory);
-                        waiting.Add(r);
-                    }
-                    catch (Exception ex)
-                    {
-                        Trace.TraceError("Could not refresh repository {0}: {1}", entry.BaseUrl, ex);
-                    }
+                    if (RefreshRepositories(all.Except(wanted).ToList())) hasChanged = true;
                 }
-
-                Task.WaitAll(waiting.ToArray()); //wait until all "repositories" element finish downloading.
-
-                hasChanged = waiting.Any(y => y?.Result.HasChanged == true);
 
                 if (hasChanged)
                 {
@@ -199,11 +190,28 @@ namespace PlasmaDownloader.Packages
             {
                 Trace.TraceError("General error refreshing packages: {0}", ex);
             }
-            finally
-            {
-                lock (loadMasterLocker) refreshing = null;
-            }
             return hasChanged;
+        }
+
+        bool RefreshRepositories(List<Repository> toRefresh)
+        {
+            var waiting = new List<Task<Repository.RefreshResponse>>();
+            foreach (var entry in toRefresh)
+            {
+                try
+                {
+                    var r = entry.Refresh(this.plasmaDownloader.SpringPaths.WritableDirectory);
+                    waiting.Add(r);
+                }
+                catch (Exception ex)
+                {
+                    Trace.TraceError("Could not refresh repository {0}: {1}", entry.BaseUrl, ex);
+                }
+            }
+
+            Task.WaitAll(waiting.ToArray()); //wait until all "repositories" element finish downloading.
+
+            return waiting.Any(y => y?.Result.HasChanged == true);
         }
 
 
@@ -251,6 +259,7 @@ namespace PlasmaDownloader.Packages
                         repo = new Repository(baseUrl);
                         repositories.Add(repo);
                     }
+                    repo.ShortName = args[0];
                 }
 
                 if (toDel.Count > 0) foreach (var del in toDel) repositories.Remove(del);
@@ -282,6 +291,7 @@ namespace PlasmaDownloader.Packages
             Dictionary<string, Version> versionsByTag = new Dictionary<string, Version>();
 
             public string BaseUrl { get; set; }
+            public string ShortName { get; set; }
             public DateTime LastModified { get; set; }
 
             public Dictionary<string, Version> VersionsByInternalName { get { return versionsByInternalName; } }
@@ -293,6 +303,16 @@ namespace PlasmaDownloader.Packages
             public Repository(string baseUrl)
             {
                 BaseUrl = baseUrl;
+            }
+
+            /// <summary>
+            /// A tag such as zk:stable starts with the short name of its repository, other names are looked up in the known versions
+            /// </summary>
+            public bool MayContain(string packageName)
+            {
+                var tagEnd = packageName.IndexOf(':');
+                if (tagEnd >= 0) return ShortName == packageName.Substring(0, tagEnd);
+                return versionsByInternalName.ContainsKey(packageName);
             }
 
             public Task<RefreshResponse> Refresh(string writableRoot)

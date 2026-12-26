@@ -130,7 +130,7 @@ namespace PlasmaDownloader
                     if (packageDownloader.GetByInternalName(name) != null || packageDownloader.GetByTag(name) != null) type = DownloadType.RAPID;
                     else
                     {
-                        packageDownloader.LoadMasterAndVersions().Wait();
+                        packageDownloader.LoadMasterAndVersions(name).Wait();
                         if (packageDownloader.GetByInternalName(name) != null || packageDownloader.GetByTag(name) != null) type = DownloadType.RAPID;
                         else type = DownloadType.MAP;
                     }
@@ -193,7 +193,7 @@ namespace PlasmaDownloader
 
         public Download GetDependenciesOnly(string resourceName)
         {
-            packageDownloader.LoadMasterAndVersions()?.Wait();
+            packageDownloader.LoadMasterAndVersions(resourceName)?.Wait();
             var dep = packageDownloader.GetPackageDependencies(resourceName);
             if (dep == null)
             {
