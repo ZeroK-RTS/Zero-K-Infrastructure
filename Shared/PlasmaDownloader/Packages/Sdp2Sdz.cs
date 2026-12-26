@@ -51,6 +51,8 @@ namespace PlasmaDownloader.Packages
                 zip.ParallelDeflateThreshold = 0;
                 foreach (var fl in fileList.Files)
                 {
+                    // ogg does not shrink, and the engine has to inflate a whole track before it can play it
+                    zip.CompressionMethod = fl.Name.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase) ? CompressionMethod.None : CompressionMethod.Deflate;
                     zip.PutNextEntry(fl.Name);
 
                     // 0 means paralell deflate is used, -1 means it is disabled
