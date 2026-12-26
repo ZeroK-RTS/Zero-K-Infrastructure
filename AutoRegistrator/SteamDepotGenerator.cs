@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Text;
@@ -160,10 +161,40 @@ namespace AutoRegistrator
 
             downloader.PackageDownloader.DoMasterRefresh();
            
+            DeleteUnusedPoolFiles(paths);
 
             File.WriteAllText(Path.Combine(paths.WritableDirectory, "steam_chobby.txt"), chobbyName);
             File.WriteAllText(Path.Combine(paths.WritableDirectory, "steam_engine.txt"), MiscVar.DefaultEngine);
-            File.WriteAllText(Path.Combine(paths.WritableDirectory, "steam_deletesdp.txt"), "1");
+            // new content in every build, so that Steam writes the file again and the launcher drops packages that may list deleted pool files
+            File.WriteAllText(Path.Combine(paths.WritableDirectory, "steam_deletesdp.txt"), DateTime.UtcNow.ToString("o"));
+        }
+
+        /// <summary>
+        /// Deletes pool files that no package of this build lists, so that the depot does not carry the files of earlier releases
+        /// </summary>
+        private static void DeleteUnusedPoolFiles(SpringPaths paths)
+        {
+            var used = new HashSet<string>();
+            foreach (var package in Directory.GetFiles(Path.Combine(paths.WritableDirectory, "packages"), "*.sdp*"))
+            {
+                using (var fs = File.OpenRead(package))
+                {
+                    foreach (var file in new SdpArchive(new GZipStream(fs, CompressionMode.Decompress)).Files) used.Add(file.Hash.ToString());
+                }
+            }
+            if (used.Count == 0) return;
+
+            var deleted = 0;
+            foreach (var file in Directory.GetFiles(Path.Combine(paths.WritableDirectory, "pool"), "*.gz", SearchOption.AllDirectories))
+            {
+                var hash = Path.GetFileName(Path.GetDirectoryName(file)) + Path.GetFileNameWithoutExtension(file);
+                if (!used.Contains(hash))
+                {
+                    File.Delete(file);
+                    deleted++;
+                }
+            }
+            Trace.TraceInformation("SteamDepot deleted {0} unused pool files", deleted);
         }
 
         private void CopyLobbyProgram()
