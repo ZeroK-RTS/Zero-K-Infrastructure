@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
@@ -26,6 +27,12 @@ namespace ChobbyLauncher
         private const string CrashReportsRepoName = "CrashReports";
 
         private const int MaxInfologSize = 62000;
+
+        // The same refusal by Windows, usually by Smart App Control, seen from two sides:
+        private const int BlockedByWindowsExitCode = unchecked((int)0xC0E90002); // the engine started, but one of its files was blocked
+        private const int BlockedByWindowsError = 4551; // the engine could not be started at all
+        private const string SmartAppControlUrl = "https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003";
+
         private const string InfoLogLineStartPattern = @"(^\[t=\d+:\d+:\d+\.\d+\]\[f=-?\d+\] )";
         private const string InfoLogLineEndPattern = @"(\r?\n|\Z)";
         private sealed class GameFromLog
@@ -301,8 +308,43 @@ namespace ChobbyLauncher
             }
         }
 
-        public static void CheckAndReportErrors(string logStr, bool springRunOk, string bugReportTitle, string bugReportDescription, string engineVersion)
+        public static bool IsBlockedByWindows(Exception ex) => (ex.GetBaseException() as Win32Exception)?.NativeErrorCode == BlockedByWindowsError;
+
+        public static void ExplainBlockedByWindows()
         {
+            Trace.TraceWarning("Windows blocked the engine");
+            if (MessageBox.Show(
+                "Windows blocked the Zero-K engine, so the game cannot start.\r\n\r\n" +
+                "This is usually Smart App Control. It blocks programs that it does not know and that have no digital signature, and it has no exceptions for single programs. " +
+                "As long as Windows does not know this version of Zero-K, it can only start with Smart App Control turned off:\r\n\r\n" +
+                "Windows Security > App & browser control > Smart App Control settings\r\n\r\n" +
+                "Would you like to read Microsoft's page about it?",
+                "Windows blocked Zero-K",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning) == DialogResult.Yes)
+            {
+                Utils.OpenUrl(SmartAppControlUrl);
+            }
+
+            try
+            {
+                GameAnalytics.AddErrorEvent(EGAErrorSeverity.Critical, "Engine blocked by Windows");
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError("Error adding GA error event: {0}", ex);
+            }
+        }
+
+        public static void CheckAndReportErrors(string logStr, bool springRunOk, int exitCode, string bugReportTitle, string bugReportDescription, string engineVersion)
+        {
+            if (exitCode == BlockedByWindowsExitCode)
+            {
+                // the engine has not logged anything, so there is nothing to report
+                ExplainBlockedByWindows();
+                return;
+            }
+
             var gamesFromLog = new GameFromLogCollection(ReadGameReloads(logStr));
 
             gamesFromLog.AddGameStateFileNames(ReadGameStateFileNames(logStr));

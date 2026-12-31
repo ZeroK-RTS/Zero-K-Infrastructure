@@ -78,6 +78,10 @@ namespace ChobbyLauncher
                 var chobbyla = new Chobbyla(startupPath, chobbyTag, engineOverride);
                 RunWrapper(chobbyla, connectLobbyID, threadSafeWriter, logStringBuilder);
             }
+            catch (Exception ex) when (CrashReportHelper.IsBlockedByWindows(ex))
+            {
+                CrashReportHelper.ExplainBlockedByWindows();
+            }
             catch (Exception ex)
             {
                 Trace.TraceError("Error starting chobby: {0}", ex);
@@ -174,7 +178,7 @@ namespace ChobbyLauncher
             logWriter.Flush();
             var logStr = logSb.ToString();
 
-            CrashReportHelper.CheckAndReportErrors(logStr, springRunOk, chobbyla.BugReportTitle, chobbyla.BugReportDescription, chobbyla.engine);
+            CrashReportHelper.CheckAndReportErrors(logStr, springRunOk, chobbyla.process.ExitCode, chobbyla.BugReportTitle, chobbyla.BugReportDescription, chobbyla.engine);
         }
 
         static async Task<bool> PrepareWithoutGui(Chobbyla chobbyla)
